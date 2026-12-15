@@ -99,7 +99,7 @@ private fun Typography.withTokiType(family: FontFamily): Typography {
  *   MotionScheme.standard() —— MD3E 的两套官方弹簧方案，全 App 组件与
  *   自定义动效都读 MaterialTheme.motionScheme 的规格，不再有手写弹簧常数；
  * - shapes：MD3E 官方形状阶梯（Shapes() 默认值）；
- * - typography：M3 官方字阶的字号和行高。字体族是 Inter + 思源黑体。
+ * - typography：M3 官方字阶的字号和行高，字体族跟随 Android 当前系统默认字体。
  *   标题、标签用 FontWeight.Bold（wght 700）；正文用 FontWeight.Normal（wght 400）。
  *   层级靠字号和行距，不再在 regular 和 medium 之间混一档。
  */
@@ -128,7 +128,7 @@ fun TokiTheme(
             colorScheme = scheme,
             motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
             shapes = Shapes(),
-            typography = Typography().withTokiType(InterFamily),
+            typography = Typography().withTokiType(FontFamily.Default),
             content = content,
         )
     }

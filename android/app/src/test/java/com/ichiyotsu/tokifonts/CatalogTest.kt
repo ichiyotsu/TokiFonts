@@ -8,10 +8,10 @@ import org.junit.Test
 class CatalogTest {
     @Test fun mergedLibraryKeepsBothRepos() {
         val catalog = Catalog.parse(File("src/main/assets/catalog.json").readText())
-        assertEquals("0.1.0", catalog.dataVersion)
-        assertEquals(listOf("co", "brd", "city", "community"), catalog.groups.map { it.id })
-        assertEquals(26, catalog.families.size)
-        val faces = catalog.families.flatMap { it.faces }
+        assertEquals("0.1.1", catalog.dataVersion)
+        assertEquals(listOf("ofl", "co", "brd", "city", "community"), catalog.groups.map { it.id })
+        assertEquals(26, catalog.families.count { it.group != "ofl" })
+        val faces = catalog.families.filter { it.group != "ofl" }.flatMap { it.faces }
         assertEquals(129, faces.size)
         assertEquals(faces.map { it.id }.size, faces.map { it.id }.toSet().size)
         assertEquals(0, catalog.family("breeze-sans")!!.faces.size)

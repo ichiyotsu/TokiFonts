@@ -259,6 +259,7 @@ class FontStore(private val context: Context) {
             try {
                 fetch(face.id, url, partial, onProgress)
                 if (!looksValid(partial, face.format)) error("下载到的不是字体文件")
+                if (face.sha256.isNotBlank()) verifyFontDownload(partial, face.bytes, face.sha256)
                 when (face.format) {
                     "zip" -> {
                         onProgress(-1f)

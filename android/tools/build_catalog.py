@@ -13,6 +13,8 @@ import re
 import sys
 from pathlib import Path
 
+from ofl_catalog import SECTIONS as OFL_SECTIONS, read_ofl
+
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / "Fonts"
 INDEX = Path(__file__).with_name("resource_index.json")
@@ -454,6 +456,7 @@ def community_faces() -> list[dict]:
         )
 
     # Sizes are filled after the index loads if missing; set from the known tree.
+    ofl_index = Path(sys.argv[1]) if len(sys.argv) > 1 else FONTS / "OFL/INDEX.csv"
     index = json.loads(INDEX.read_text())
     sizes = {item["path"]: item["size"] for item in index[branch]}
     gen = []
@@ -570,7 +573,7 @@ def collect_family(spec: dict) -> dict:
     files = sorted(
         p
         for p in directory.iterdir()
-        if p.suffix.lower() in {".ttf", ".otf", ".zip", ".7z"}
+        if not p.is_relative_to(FONTS / "OFL") and p.suffix.lower() in {".ttf", ".otf", ".zip", ".7z"}
         and (spec.get("include") is None or spec["include"] in p.name)
         and (spec.get("exclude") is None or spec["exclude"] not in p.name)
     )
@@ -591,6 +594,7 @@ def collect_family(spec: dict) -> dict:
 
 
 def main() -> None:
+    ofl_index = Path(sys.argv[1]) if len(sys.argv) > 1 else FONTS / "OFL/INDEX.csv"
     index = json.loads(INDEX.read_text())
     families = [collect_family(spec) for spec in FAMILIES]
     families.extend(community_faces())
@@ -634,7 +638,7 @@ def main() -> None:
     local = {
         p.relative_to(ROOT).as_posix()
         for p in FONTS.rglob("*")
-        if p.suffix.lower() in {".ttf", ".otf", ".zip", ".7z"}
+        if not p.is_relative_to(FONTS / "OFL") and p.suffix.lower() in {".ttf", ".otf", ".zip", ".7z"}
     }
     catalogued = {
         face["path"]
@@ -646,6 +650,7 @@ def main() -> None:
         errors.append(f"local only {sorted(local - catalogued)}")
         errors.append(f"catalog only {sorted(catalogued - local)}")
 
+    families.extend(read_ofl(ofl_index))
     ids = [face["id"] for fam in families for face in fam["faces"]]
     if len(ids) != len(set(ids)):
         errors.append("duplicate face ids")
@@ -656,15 +661,17 @@ def main() -> None:
 
     payload = {
         "app": "tokifonts",
-        "version": "0.1.0",
-        "mergeNote": MERGE_NOTE,
+        "version": "0.1.1",
+        "mergeNote": MERGE_NOTE + "开源字体按 OFL 核验清单加入，原版 TTF 仅在需要时下载。",
         "groups": [
+            {"id": "ofl", "name": "开源字体", "code": "OFL", "blurb": "SIL OFL 1.1 开源字体；按需下载原版 TTF。"},
             {"id": "co", "name": "公司字库", "code": "CO", "blurb": "公司与系统字体。Tokifonts 的 CO，加上 Resource 的 Samsung、Apple、Google，以及 Corporate 里的微软和 Adobe。"},
             {"id": "brd", "name": "品牌主题", "code": "BRD", "blurb": "品牌字体。Tokifonts 的 BRD，加上 Resource Corporate 里的小米、OPPO、华为、抖音、保时捷和 Canva。"},
             {"id": "city", "name": "城市主题", "code": "CITY", "blurb": "城市字体。Tokifonts 的 CITY 与 Resource 的 Cities。"},
             {"id": "community", "name": "社区贡献", "code": "COMMUNITY", "blurb": "只在 TokiFontsResource 的 Community-contributed 分支。按原目录分成手写体和其他字体。"},
         ],
         "sections": [
+            *({"id": f"ofl-{key.lower()}", "name": value[0], "group": "ofl"} for key, value in OFL_SECTIONS.items()),
             {"id": "apple", "name": "苹果", "group": "co"},
             {"id": "google", "name": "谷歌", "group": "co"},
             {"id": "samsung", "name": "三星", "group": "co"},

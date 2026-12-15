@@ -65,6 +65,9 @@ val FamilyLanguageData: Map<String, FamilyLanguageInfo> = mapOf(
     "cubic-11" to FamilyLanguageInfo(listOf("汉字", "拉丁字母"), listOf("中文（繁體）", "English"), null),
 )
 
+internal fun FontFamily.effectiveLanguageInfo(): FamilyLanguageInfo? =
+    languageInfo ?: FamilyLanguageData[id]
+
 /** 语言筛选的纯函数口径：某个筛选值启用时，未知（null）的族一律不算命中。 */
 fun familyMatchesLanguageFilters(
     info: FamilyLanguageInfo?,

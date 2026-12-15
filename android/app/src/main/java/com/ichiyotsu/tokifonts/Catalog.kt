@@ -27,6 +27,7 @@ data class FontFace(
     val mirrorRepo: String,
     val mirrorRef: String,
     val mirrorPath: String,
+    val sha256: String = "",
 ) {
     fun usableExt(): String = when {
         innerName.endsWith(".otf", true) -> "otf"
@@ -60,6 +61,8 @@ data class FontFamily(
     val credit: String,
     val sources: List<String>,
     val faces: List<FontFace>,
+    val languageInfo: FamilyLanguageInfo? = null,
+    val licenseUrl: String = "",
 ) {
     /** 预览选 face 的统一排序：非可变优先、非斜体优先、常规光学尺寸优先、字重离 400 最近优先。 */
     fun rankedFaces(): List<FontFace> = faces.sortedWith(
@@ -172,6 +175,13 @@ data class Catalog(
                 credit = o.optString("credit"),
                 sources = sourcesJson?.let { arr -> List(arr.length()) { arr.getString(it) } } ?: emptyList(),
                 faces = faces,
+                languageInfo = o.optJSONObject("languageInfo")?.let { info ->
+                    fun readList(key: String) = info.optJSONArray(key)?.let { list ->
+                        List(list.length()) { list.getString(it) }
+                    }
+                    FamilyLanguageInfo(readList("scripts"), readList("languages"), info.text("category").ifBlank { null })
+                },
+                licenseUrl = o.text("licenseUrl"),
             )
         }
 
@@ -195,6 +205,7 @@ data class Catalog(
             mirrorRepo = o.text("mirrorRepo"),
             mirrorRef = o.text("mirrorRef"),
             mirrorPath = o.text("mirrorPath"),
+            sha256 = o.text("sha256"),
         )
 
         private fun JSONObject.text(key: String): String {
