@@ -8,10 +8,10 @@
 
 | 家族 | 原版文件 | SHA-256 |
 | --- | --- | --- |
-| 刘建毛草 | [LiuJianMaoCao-Regular.ttf](liujianmaocao/LiuJianMaoCao-Regular.ttf) · [OFL](liujianmaocao/OFL.txt) | `cab396b91a5b7c0b4005a35891180d06e6751f5ac261fe680aec65c1ae209033` |
-| 龙藏体 | [LongCang-Regular.ttf](longcang/LongCang-Regular.ttf) · [OFL](longcang/OFL.txt) | `e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc` |
+| 钟齐流江毛笔草体 | [LiuJianMaoCao-Regular.ttf](liujianmaocao/LiuJianMaoCao-Regular.ttf) · [OFL](liujianmaocao/OFL.txt) | `cab396b91a5b7c0b4005a35891180d06e6751f5ac261fe680aec65c1ae209033` |
+| 有字库龙藏体 | [LongCang-Regular.ttf](longcang/LongCang-Regular.ttf) · [OFL](longcang/OFL.txt) | `e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc` |
 | 马善政毛笔楷书 | [MaShanZheng-Regular.ttf](mashanzheng/MaShanZheng-Regular.ttf) · [OFL](mashanzheng/OFL.txt) | `6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb` |
-| 文道喜鹊体 简中 | [WDXLLubrifontSC-Regular.ttf](wdxllubrifontsc/WDXLLubrifontSC-Regular.ttf) · [OFL](wdxllubrifontsc/OFL.txt) | `0134ed261d56aab8fa1860df677858c5d0d3ca899b2aa5430581c458a752e914` |
+| WDXL 滑油字 SC | [WDXLLubrifontSC-Regular.ttf](wdxllubrifontsc/WDXLLubrifontSC-Regular.ttf) · [OFL](wdxllubrifontsc/OFL.txt) | `0134ed261d56aab8fa1860df677858c5d0d3ca899b2aa5430581c458a752e914` |
 | 站酷快乐体 | [ZCOOLKuaiLe-Regular.ttf](zcoolkuaile/ZCOOLKuaiLe-Regular.ttf) · [OFL](zcoolkuaile/OFL.txt) | `812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d` |
 | 站酷庆科黄油体 | [ZCOOLQingKeHuangYou-Regular.ttf](zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf) · [OFL](zcoolqingkehuangyou/OFL.txt) | `54f0c0df4308cd74cd0f2fd3494ae054dbc4a1fd6fa7d71f4807eb4cdd8b4136` |
 | 站酷小薇体 | [ZCOOLXiaoWei-Regular.ttf](zcoolxiaowei/ZCOOLXiaoWei-Regular.ttf) · [OFL](zcoolxiaowei/OFL.txt) | `a42b620140f493db42f741351dfbf343c0936d58588ee8004b8b2a218d997ff1` |
