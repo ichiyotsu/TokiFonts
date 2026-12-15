@@ -1,0 +1,56 @@
+name: Import first verified Simplified Chinese TTF batch
+on:
+  push:
+    branches: [akiho/stage-open-sc-fonts-dec15]
+    paths: [.github/workflows/verified-sc-font-import.yml]
+jobs:
+  import:
+    if: github.repository == 'ichiyotsu/Tokifonts' && github.ref == 'refs/heads/akiho/stage-open-sc-fonts-dec15'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Main
+          sparse-checkout: Fonts/OFL
+      - name: Verify pinned release files and commit the approved additive batch
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "bc7f046d51b4703d5a353e0290f7d5f42684e018"
+          test ! -e Fonts/OFL/SC
+          python - <<'PY'
+          import hashlib, json
+          import pathlib, urllib.request
+          entries = json.loads("[{\"family\":\"liujianmaocao\",\"font\":\"LiuJianMaoCao-Regular.ttf\",\"sha\":\"cab396b91a5b7c0b4005a35891180d06e6751f5ac261fe680aec65c1ae209033\",\"license_sha\":\"ff56684b0212481e7c3886c26d5a655de9b211c8119e5ccc756138a97b066acc\",\"label\":\"刘建毛草\"},{\"family\":\"longcang\",\"font\":\"LongCang-Regular.ttf\",\"sha\":\"e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc\",\"license_sha\":\"603546b7219a94bb59bf8294458194a5010119486354092b66a09a3fd61aeacc\",\"label\":\"龙藏体\"},{\"family\":\"mashanzheng\",\"font\":\"MaShanZheng-Regular.ttf\",\"sha\":\"6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb\",\"license_sha\":\"d7bdb1cee215b689e23c2f95672a6084c790542170648267a55114103d756a08\",\"label\":\"马善政毛笔楷书\"},{\"family\":\"wdxllubrifontsc\",\"font\":\"WDXLLubrifontSC-Regular.ttf\",\"sha\":\"0134ed261d56aab8fa1860df677858c5d0d3ca899b2aa5430581c458a752e914\",\"license_sha\":\"048eba87d28b5d74c432cfa38ca44737e86a5508cf912c1b2cc211c45944e1d9\",\"label\":\"文道喜鹊体 简中\"},{\"family\":\"zcoolkuaile\",\"font\":\"ZCOOLKuaiLe-Regular.ttf\",\"sha\":\"812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d\",\"license_sha\":\"538078469839b4a2e7ad22bef4ebe41681a4e53749bb2a072144024f1d6d703d\",\"label\":\"站酷快乐体\"},{\"family\":\"zcoolqingkehuangyou\",\"font\":\"ZCOOLQingKeHuangYou-Regular.ttf\",\"sha\":\"54f0c0df4308cd74cd0f2fd3494ae054dbc4a1fd6fa7d71f4807eb4cdd8b4136\",\"license_sha\":\"f1bce31b817dee01c1e4ef8bc45d8ecb95f01f4abbf0a985007cb3cd0fd8123d\",\"label\":\"站酷庆科黄油体\"},{\"family\":\"zcoolxiaowei\",\"font\":\"ZCOOLXiaoWei-Regular.ttf\",\"sha\":\"a42b620140f493db42f741351dfbf343c0936d58588ee8004b8b2a218d997ff1\",\"license_sha\":\"a094514ca57cf8f9c5e8d8d1adab5d8cd3a377297ff016f9df2c05b3ecd77f0a\",\"label\":\"站酷小薇体\"},{\"family\":\"zhimangxing\",\"font\":\"ZhiMangXing-Regular.ttf\",\"sha\":\"644e0cae9b40f0b10ab729a01bd32032e3973bac22be3dccae01bf6ae7fde969\",\"license_sha\":\"10947328199e369a3e6b4a67e8e5507ed99d5bbb264a1f156415aa9b665e4d15\",\"label\":\"钟齐志莽行书\"}]")
+          assert len(entries) == len({item['family'] for item in entries}) == 8
+          revision = '99c71a05dd6b9e1224bd42d3ecef52ad91f72f65'
+          root = pathlib.Path('Fonts/OFL/SC')
+          root.mkdir(parents=True)
+          readme = ['# 开源简体中文字体 · 首批', '',
+                    '8 个不同家族，每个收录 1 个未经修改的官方 TTF，版权声明和 OFL 1.1 原文在对应目录。', '',
+                    '逐个检查字体的 Unicode cmap：均覆盖 GB2312 一级全部 3,755 个常用汉字。这不是对所有简体字或全部应用兼容性的保证。', '',
+                    f'来源：[Google Fonts 固定提交](https://github.com/google/fonts/tree/{revision}/ofl)。', '',
+                    '| 家族 | 原版文件 | SHA-256 |', '| --- | --- | --- |']
+          for e in entries:
+              family = e['family']
+              folder = root / family
+              folder.mkdir()
+              for file, sha in [(e['font'], e['sha']), ('OFL.txt', e['license_sha'])]:
+                  url = f'https://raw.githubusercontent.com/google/fonts/{revision}/ofl/{family}/{file}'
+                  with urllib.request.urlopen(url, timeout=75) as stream:
+                      data = stream.read(30_000_001)
+                  assert len(data) <= 30_000_000 and hashlib.sha256(data).hexdigest() == sha, file
+                  if file.endswith('.ttf'):
+                      assert data[:4] in (b'\\x00\\x01\\x00\\x00', b'true'), file
+                  else:
+                      assert b'SIL OPEN FONT LICENSE' in data.upper(), file
+                  (folder / file).write_bytes(data)
+              readme.append(f"| {e['label']} | [{e['font']}]({family}/{e['font']}) · [OFL]({family}/OFL.txt) | `{e['sha']}` |")
+          (root / 'README.md').write_text('\\n'.join(readme) + '\\n', encoding='utf-8')
+          PY
+          git add -- Fonts/OFL/SC
+          test "$(git diff --cached --name-only | wc -l)" -eq 17
+          git -c user.name='Akiho' -c user.email='akiho@users.noreply.github.com' commit -m 'Add eight verified Simplified Chinese OFL fonts'
+          git push origin HEAD:refs/heads/Main
+          git rev-parse HEAD
