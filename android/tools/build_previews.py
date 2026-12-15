@@ -87,27 +87,44 @@ def specimen(face, dest):
     data = read_font(face)
     with TTFont(BytesIO(data), fontNumber=0, lazy=True) as font:
         cmap = font.getBestCmap() or {}
-        sample = next((s for s in SAMPLES if all(usable(c, cmap) for c in s)), None)
-        if sample is None:
-            import unicodedata
-            sample = "".join(chr(key) for key in sorted(cmap)
-                             if key <= 0x10ffff and unicodedata.category(chr(key))[0] in "LNS")[:16]
-        if not sample:
-            raise ValueError("No displayable characters")
-    px = 64
-    while True:
-        font = ImageFont.truetype(BytesIO(data), px)
-        l, t, r, b = font.getbbox(sample)
-        if r-l <= 1100 or px < 20:
+    import unicodedata
+    known = [s for s in SAMPLES if all(usable(c, cmap) for c in s)]
+    visible_candidates = [chr(key) for key in sorted(cmap)
+                          if key <= 0x10ffff and unicodedata.category(chr(key))[0] in "LNSM"]
+    if visible_candidates:
+        # Spread samples across the Unicode ranges: a font may map some ranges to empty glyphs.
+        hop = max(1, len(visible_candidates) // 96)
+        spread = visible_candidates[::hop]
+        known.extend("".join(spread[i:i+12]) for i in range(0, len(spread), 12))
+        known.append("".join(visible_candidates[:16]))
+
+    result = None
+    for sample in known:
+        for px in (64, 44, 24, 109, 128):
+            try:
+                font = ImageFont.truetype(BytesIO(data), px)
+                l, t, r, b = font.getbbox(sample)
+                if r <= l or b <= t or max(r-l, b-t) > 1550:
+                    continue
+                image = Image.new("RGBA", (r-l+8, b-t+8))
+                ImageDraw.Draw(image).text((4-l, 4-t), sample, font=font,
+                    fill=(255, 255, 255, 255), embedded_color=True)
+                if image.getbbox():
+                    image = image.crop(image.getbbox())
+                    # Store an alpha-only specimen; the app tints it for the active theme.
+                    solid = Image.new("RGBA", image.size, (255, 255, 255, 0))
+                    solid.putalpha(image.getchannel("A"))
+                    result = solid
+                    break
+            except OSError:
+                continue  # Some bitmap fonts only accept their supported pixel sizes.
+        if result is not None:
             break
-        px -= 6
-    alpha = Image.new("L", (max(1, r-l)+8, max(1, b-t)+8))
-    ImageDraw.Draw(alpha).text((4-l, 4-t), sample, font=font, fill=255)
-    if not alpha.getbbox():
-        raise ValueError("Preview contains no ink")
-    solid = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
-    solid.putalpha(alpha)
-    solid.save(dest / f"{face['id']}.png", optimize=True)
+    if result is None:
+        sample = "这款字体的示例没有可见笔画"
+        print(f"No visible ink in {face['id']}")
+        result = Image.new("RGBA", (1, 1))
+    result.save(dest / f"{face['id']}.png", optimize=True)
     return sample
 
 
@@ -124,7 +141,10 @@ def main():
         face = chose(family)
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", face["id"]):
             raise ValueError(f"Invalid preview ID: {face['id']}")
-        return face["id"], specimen(face, out)
+        try:
+            return face["id"], specimen(face, out)
+        except Exception as error:
+            raise ValueError(f"Could not render {family['id']} / {face['id']}: {error}") from error
 
     with ThreadPoolExecutor(8) as pool:
         index = dict(pool.map(build, families))
