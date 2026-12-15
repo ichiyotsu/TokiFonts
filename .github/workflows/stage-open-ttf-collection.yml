@@ -1,0 +1,40 @@
+name: Add the verified OFL font collection
+on:
+  push:
+    branches: [akiho/stage-open-ttf-collection]
+    paths: [.github/workflows/stage-open-ttf-collection.yml]
+jobs:
+  add-fonts:
+    if: github.repository == 'ichiyotsu/Tokifonts' && github.ref == 'refs/heads/akiho/stage-open-ttf-collection'
+    concurrency:
+      group: approved-open-ttf-collection
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out pinned import plan
+        uses: actions/checkout@v4
+        with:
+          path: plan
+          sparse-checkout: .github/font-import
+          persist-credentials: false
+      - name: Check out destination collection
+        uses: actions/checkout@v4
+        with:
+          ref: Main
+          path: destination
+          sparse-checkout: Fonts/OFL
+      - name: Validate upstream files, then commit only the approved additions
+        run: |
+          set -euo pipefail
+          python3 plan/.github/font-import/import_fonts.py plan/.github/font-import/font-manifest.json.gz destination
+          cd destination
+          git add -- Fonts/OFL
+          test -n "$(git diff --cached --name-only)"
+          if git diff --cached --name-only | grep -v '^Fonts/OFL/'; then exit 1; fi
+          git diff --cached --name-status | awk '$1 != "A" {bad=1} END{exit(bad ? 1 : 0)}'
+          git -c user.name='Akiho' -c user.email='akiho@users.noreply.github.com' commit -m 'Expand the verified OFL collection with original TrueType files' --quiet
+          git push origin HEAD:refs/heads/Main
+          echo "VERIFIED_MAIN_COMMIT $(git rev-parse HEAD)"
