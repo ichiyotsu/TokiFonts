@@ -107,7 +107,7 @@ internal class LibraryVisible(
  * 激活 chips）共用同一份，两边数字永远一致。过滤口径：分组（groupId）圈定
  * 范围，来源（sectionId）、搜索词、下载状态、语言/分类筛选再在范围内过滤。
  */
-internal fun computeLibraryVisible(vm: FontsViewModel, catalog: Catalog): LibraryVisible {
+internal fun computeLibraryVisible(vm: FontsViewModel, catalog: Catalog, applySearch: Boolean = true): LibraryVisible {
     val sections = catalog.sections.filter { vm.groupId == "all" || it.group == vm.groupId }
     val scopeTotal = catalog.families.count { vm.groupId == "all" || it.group == vm.groupId }
     val families = catalog.families.filter { family ->
@@ -123,7 +123,11 @@ internal fun computeLibraryVisible(vm: FontsViewModel, catalog: Catalog): Librar
                 vm.libraryScriptFilter,
                 vm.libraryLanguageFilter,
                 vm.libraryCategoryFilter,
-            )
+            ) &&
+            (!applySearch || !vm.librarySearchOpen || (
+                (vm.librarySearchFamilyId == null || family.id == vm.librarySearchFamilyId) &&
+                    family.matchesFontSearch(vm.librarySearchQuery)
+                ))
     }
     return LibraryVisible(families, scopeTotal, sections)
 }
@@ -137,19 +141,37 @@ internal fun libraryFiltersActive(vm: FontsViewModel): Boolean =
 @Composable
 fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
     val catalog = vm.catalog ?: return
+    val searching = vm.librarySearchOpen
     val families = computeLibraryVisible(vm, catalog).families
     val layoutDirection = LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val searchListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val searchGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var searchHeaderHeight by remember { mutableStateOf(0.dp) }
+    val searchQuery = vm.librarySearchQuery
+    val suggestions = if (searching && searchQuery.isNotBlank()) {
+        val scoped = computeLibraryVisible(vm, catalog, applySearch = false).families
+        remember(scoped, searchQuery) { suggestFontFilenames(scoped, searchQuery) }
+    } else emptyList()
+    LaunchedEffect(searching, searchQuery, vm.libraryViewMode) {
+        if (searching) {
+            if (vm.libraryViewMode == 1) searchGridState.scrollToItem(0) else searchListState.scrollToItem(0)
+        }
+    }
+    val start = padding.calculateStartPadding(layoutDirection) + TokiSpacing.pageMargin
+    val end = padding.calculateEndPadding(layoutDirection) + TokiSpacing.pageMargin
     Box(Modifier.fillMaxSize()) {
         val listPadding = PaddingValues(
-            start = padding.calculateStartPadding(layoutDirection) + TokiSpacing.pageMargin,
-            end = padding.calculateEndPadding(layoutDirection) + TokiSpacing.pageMargin,
-            top = padding.calculateTopPadding() + TokiSpacing.sm + vm.libraryToolbarHeight + TokiSpacing.sm,
+            start = start,
+            end = end,
+            top = padding.calculateTopPadding() + TokiSpacing.sm +
+                (if (searching) searchHeaderHeight else vm.libraryToolbarHeight) + TokiSpacing.sm,
             bottom = padding.calculateBottomPadding() + TokiSpacing.sm,
         )
         if (vm.libraryViewMode == 1) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                state = vm.libraryGridState,
+                state = if (searching) searchGridState else vm.libraryGridState,
                 modifier = Modifier.fillMaxSize().contentEdgeFade(),
                 contentPadding = listPadding,
                 horizontalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
@@ -167,7 +189,7 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().contentEdgeFade(),
-                state = vm.libraryListState,
+                state = if (searching) searchListState else vm.libraryListState,
                 contentPadding = listPadding,
             ) {
                 if (families.isEmpty()) {
@@ -183,6 +205,13 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
                     FamilyRow(vm, family)
                 }
             }
+        }
+        if (searching) {
+            FontSearchPanel(
+                vm, suggestions,
+                Modifier.fillMaxWidth().padding(start = start, end = end, top = padding.calculateTopPadding() + TokiSpacing.sm)
+                    .onSizeChanged { searchHeaderHeight = with(density) { it.height.toDp() } },
+            )
         }
         // 悬浮工具区不在这一页里画：它与筛选面板一样由 TokiApp 骨架渲染在内容根
         // 之外（见 LibraryFloatingToolbar），本页只通过 vm 状态与它共享数据
@@ -651,12 +680,6 @@ fun LibraryFiltersPanel(vm: FontsViewModel, sections: List<FontSection>, onDismi
     }
 }
 
-private fun FontFamily.matches(query: String): Boolean {
-    val haystack = listOf(name, nameEn, alias, summary, credit, tags.joinToString(" "))
-        .plus(faces.map { "${it.weightName} ${it.weightLabel} ${it.optical}" })
-        .joinToString(" ")
-    return haystack.contains(query, ignoreCase = true)
-}
 
 @Composable
 fun FontDetail(vm: FontsViewModel, familyId: String, padding: PaddingValues) {

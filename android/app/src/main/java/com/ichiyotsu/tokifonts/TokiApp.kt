@@ -99,15 +99,16 @@ fun TokiApp(vm: FontsViewModel, startTab: Int = -1) {
     // 手势完成才真正执行原来的返回动作；取消则复位，导航状态与目的地不变。
     // 不支持预测返回的系统上 PredictiveBackHandler 自动退化为普通返回。
     var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = vm.openFamilyId != null || (vm.tab == 0 && vm.libraryFiltersOpen) || (vm.tab == 1 && vm.installSearchOpen && vm.installPage == "fonts") || (vm.tab == 1 && vm.installPage != "fonts") || (vm.tab == 2 && vm.settingsPage != "main")) { progress ->
+    PredictiveBackHandler(enabled = vm.openFamilyId != null || (vm.tab == 0 && (vm.librarySearchOpen || vm.libraryFiltersOpen)) || (vm.tab == 1 && vm.installSearchOpen && vm.installPage == "fonts") || (vm.tab == 1 && vm.installPage != "fonts") || (vm.tab == 2 && vm.settingsPage != "main")) { progress ->
         try {
             progress.collect { event -> backProgress = event.progress }
             when {
+                vm.openFamilyId != null -> vm.openFamilyId = null
+                vm.tab == 0 && vm.librarySearchOpen -> vm.closeLibrarySearch()
                 vm.tab == 0 && vm.libraryFiltersOpen -> vm.libraryFiltersOpen = false
                 vm.tab == 1 && vm.installSearchOpen && vm.installPage == "fonts" -> { vm.installSearchOpen = false; vm.installSearchQuery = "" }
                 vm.tab == 1 && vm.installPage != "fonts" -> vm.installPage = "fonts"
                 vm.tab == 2 && vm.settingsPage != "main" -> vm.settingsPage = "main"
-                vm.openFamilyId != null -> vm.openFamilyId = null
             }
         } catch (e: CancellationException) {
             // 手势取消：什么都不做，进度在 finally 里复位。
@@ -360,12 +361,13 @@ private fun TokiAppContent(
         // 列表之下的窗口底色，药丸在真机上读作实心深色胶囊（用户截图）；搬到
         // 这里后用 TokiScrollChipBackdrop 采样身下滚动的列表本身。筛选面板与
         // 搜索面板在本 Box 里画得更晚，仍压在工具区之上。
-        if (onLibraryList) {
+        if (onLibraryList && !vm.librarySearchOpen) {
             vm.catalog?.let {
                 LibraryFloatingToolbar(vm, padding, Modifier.align(Alignment.TopStart))
             }
         }
         val select = { index: Int ->
+            if (index != 0) vm.closeLibrarySearch()
             vm.tab = index
             vm.openFamilyId = null
             vm.installPage = "fonts"
@@ -377,8 +379,9 @@ private fun TokiAppContent(
         val act = {
             when (vm.tab) {
                 0 -> {
-                    // 首页搜索已下线（用户定）：图标保留原位，点击只提示改用筛选。
-                    vm.flash("暂不可用。请使用筛选功能")
+                    val returningFromDetail = vm.openFamilyId != null
+                    vm.openFamilyId = null
+                    if (!returningFromDetail || !vm.librarySearchOpen) vm.toggleLibrarySearch()
                 }
                 // 教程模块已删除：安装页的独立按钮保留原位，点击只提示重制中。
                 1 -> vm.flash("教程功能正在重制中")
@@ -388,7 +391,7 @@ private fun TokiAppContent(
         if (wide) {
             TokiNavRail(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, !frostedChrome, Modifier.align(Alignment.CenterStart))
         } else {
-            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter))
+            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = vm.reduceMotion)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else nav + BottomBarHeight + 16.dp))
         // 更新提醒（TokiMusic 机制）：检查在 ViewModel，弹窗与下载状态归 UpdatePrompt。

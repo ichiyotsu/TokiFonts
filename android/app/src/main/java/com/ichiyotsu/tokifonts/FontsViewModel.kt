@@ -66,6 +66,35 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
      * 不进 savedState。
      */
     var libraryFiltersOpen by mutableStateOf(false)
+    var librarySearchOpen by mutableStateOf(false)
+        private set
+    var librarySearchQuery by mutableStateOf("")
+        private set
+    var librarySearchFamilyId by mutableStateOf<String?>(null)
+        private set
+
+    fun toggleLibrarySearch() {
+        if (librarySearchOpen) closeLibrarySearch() else {
+            libraryFiltersOpen = false
+            librarySearchOpen = true
+        }
+    }
+
+    fun closeLibrarySearch() {
+        librarySearchOpen = false
+        updateLibrarySearch("")
+    }
+
+    fun updateLibrarySearch(query: String) {
+        librarySearchQuery = query
+        librarySearchFamilyId = null
+    }
+
+    internal fun selectLibraryFilename(suggestion: FontFilenameSuggestion) {
+        librarySearchQuery = suggestion.filename
+        librarySearchFamilyId = suggestion.familyId
+    }
+
     /**
      * 字体页悬浮工具区（筛选 / 计数 / 视图切换三颗药丸 + 激活 chips 行）的实测高度：
      * 工具区本体由 TokiApp 骨架画在内容根（hazeSource）之外（磨砂采样要求，见
