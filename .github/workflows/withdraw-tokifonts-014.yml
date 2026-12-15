@@ -1,0 +1,22 @@
+name: Withdraw TokiFonts 0.1.14
+on:
+  push:
+    branches: [akiho/withdraw-tokifonts-014]
+permissions:
+  contents: write
+jobs:
+  withdraw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ichiyotsu/Tokifonts
+    steps:
+      - name: Unpublish this release only and retain its APK as a draft
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = ichiyotsu/Tokifonts
+          r=$(gh api repos/ichiyotsu/Tokifonts/releases/483037058)
+          jq -e '.tag_name=="v0.1.14" and (.assets | any(.name=="TokiFonts-0.1.14.apk" and .digest=="sha256:316f101877dbe1941810e557af575efecd253f8971e51687ac85dcab0b9f4eef"))' <<< "$r"
+          gh api --method PATCH repos/ichiyotsu/Tokifonts/releases/483037058 -F draft=true --jq '{id,tag_name,draft,assets:[.assets[].name]}'
+          gh api repos/ichiyotsu/Tokifonts/releases/483037058 | jq -e '.draft==true and .tag_name=="v0.1.14" and (.assets|any(.name=="TokiFonts-0.1.14.apk"))'
