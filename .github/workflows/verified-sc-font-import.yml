@@ -42,12 +42,12 @@ jobs:
                       data = stream.read(30_000_001)
                   assert len(data) <= 30_000_000 and hashlib.sha256(data).hexdigest() == sha, file
                   if file.endswith('.ttf'):
-                      assert data[:4] in (b'\\x00\\x01\\x00\\x00', b'true'), file
+                      assert data[:4] in (bytes((0, 1, 0, 0)), b'true'), file
                   else:
                       assert b'SIL OPEN FONT LICENSE' in data.upper(), file
                   (folder / file).write_bytes(data)
               readme.append(f"| {e['label']} | [{e['font']}]({family}/{e['font']}) · [OFL]({family}/OFL.txt) | `{e['sha']}` |")
-          (root / 'README.md').write_text('\\n'.join(readme) + '\\n', encoding='utf-8')
+          (root / 'README.md').write_text(chr(10).join(readme) + chr(10), encoding='utf-8')
           PY
           git add -- Fonts/OFL/SC
           test "$(git diff --cached --name-only | wc -l)" -eq 17
