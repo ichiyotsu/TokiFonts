@@ -310,9 +310,10 @@ fun SettingsStorageScreen(vm: FontsViewModel, padding: PaddingValues) {
             }
             SettingsEntryRow("字体文件管理", SettingsSegment.Middle, enabled = downloaded > 0) { vm.settingsPage = "files" }
             SettingsEntryRow("设备字体文件", SettingsSegment.Middle) { vm.settingsPage = "devicefonts" }
+            SettingsActionRow("清除预览缓存", SettingsSegment.Middle) { vm.clearPreviewCache() }
             SettingsActionRow("清除下载", SettingsSegment.Last, enabled = downloaded > 0 || vm.cacheBytes > 0) { confirmClear = true }
         }
-        SettingsNote("文件保存在下载目录的 TokiFonts 文件夹。清除后需要重新下载。界面附带的 Google Sans 三档字重会在下次启动时自动补回。")
+        SettingsNote("正式下载保存在 Download/TokiFonts。默认预览可离线查看，自定义预览的字体只保存在应用缓存。")
         BulkDownloadEntry(vm)
         vm.bulk?.let { bulk ->
             BulkProgressCard(bulk, onCancel = vm::cancelBulkDownload)

@@ -77,7 +77,7 @@ class BottomNavGestureTest {
         rule.onNodeWithContentDescription("搜索", useUnmergedTree = true).performClick()
         rule.onNode(hasSetTextAction()).performTextInput("mashanzheng-reg")
         rule.onNodeWithText("MaShanZheng-Regular.ttf").performClick()
-        rule.onNodeWithText("打开预览").assertExists()
+        rule.onNodeWithTag("bundled-font-specimen", useUnmergedTree = true).assertExists()
         rule.runOnIdle {
             assertEquals("ofl-mashanzheng", vm.librarySearchFamilyId)
             assertEquals(FaceStatus.Absent, vm.status("ofl-mashanzheng"))
@@ -96,6 +96,18 @@ class BottomNavGestureTest {
             assertEquals(system, typography.bodyMedium.fontFamily)
             assertEquals(system, typography.headlineLarge.fontFamily)
         }
+    }
+
+    @Test fun listAndGridControlsAreLabeledAndSwitchViews() {
+        val vm = FontsViewModel(RuntimeEnvironment.getApplication()).apply {
+            prepareForTest()
+            persistReduceMotion(true)
+        }
+        rule.setContent { TokiTheme(dark = false, dynamic = false, reduceMotion = true) { TokiApp(vm) } }
+        rule.onNodeWithContentDescription("网格视图").performClick()
+        rule.runOnIdle { assertEquals(1, vm.libraryViewMode) }
+        rule.onNodeWithContentDescription("列表视图").performClick()
+        rule.runOnIdle { assertEquals(0, vm.libraryViewMode) }
     }
 
     @Test fun slotsStayCenteredAndClampInBothDirections() {

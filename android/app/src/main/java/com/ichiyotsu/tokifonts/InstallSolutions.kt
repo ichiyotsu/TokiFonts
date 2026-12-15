@@ -437,6 +437,16 @@ fun InstallToolReleases(vm: FontsViewModel, id: String, padding: PaddingValues) 
                 }
             }
         }
+        if (installerGuide(tool.id) != null) {
+            item(key = "illustrated-guide-entry") {
+                OutlinedButton(onClick = { vm.installPage = "guide:${tool.id}" }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("图文教程")
+                        InstallerGuideBetaBadge()
+                    }
+                }
+            }
+        }
         if (loading) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }

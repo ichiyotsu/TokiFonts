@@ -32,15 +32,18 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
  * [scan] 从 MediaStore 重建，发布/删除/清除时增量维护；
  * 状态检测、占用统计、删除都只认这份索引，不再看私有目录。
  */
-class FontStore(private val context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val resolver = context.contentResolver
-    private val calls = ConcurrentHashMap<String, Call>()
-    private val client = OkHttpClient.Builder()
+class FontStore(
+    private val context: Context,
+    private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.MINUTES)
-        .build()
+        .build(),
+) {
+    private val resolver = context.contentResolver
+    private val calls = ConcurrentHashMap<String, Call>()
+    private val previewDir = File(context.cacheDir, "preview-fonts").apply { mkdirs() }
+    private val previewLock = Any()
 
     /** 下载残片与解压中转的暂存区（cacheDir，系统可随时回收，不计入“已下载”）。 */
     private val staging: File = File(context.cacheDir, "font-staging").apply { mkdirs() }
@@ -192,57 +195,63 @@ class FontStore(private val context: Context) {
         return offset
     }
 
-    fun seedIfFirstLaunch() {
-        // 缺哪个补哪个：按索引存在性判断，不再只认一次性的 KEY_SEEDED 标志。
-        // 这样“清除下载”后，下次启动会自动把内置的三档 Google Sans 补回来。
-        ensureIndex()
-        val bundled = listOf(
-            "3001" to R.font.google_sans_400,
-            "3003" to R.font.google_sans_500,
-            "3007" to R.font.google_sans_700,
-        )
-        bundled.forEach { (id, res) ->
-            val name = "$id.ttf"
-            if (name !in index) {
-                val tmp = File(staging, "seed-$name")
-                try {
-                    context.resources.openRawResource(res).use { input ->
-                        tmp.outputStream().use { input.copyTo(it) }
-                    }
-                    publish(name, "font/ttf", tmp)
-                } catch (error: Throwable) {
-                    Log.w(TAG, "内置字体 $name 发布失败", error)
-                } finally {
-                    tmp.delete()
-                }
-            }
+    private fun previewTarget(face: FontFace) =
+        File(previewDir, "${face.id}-${face.sha256.take(12)}.${face.usableExt()}")
+
+    private fun builtInPreview(face: FontFace, target: File): File? {
+        val resource = when (face.id) {
+            "3001" -> R.font.google_sans_400
+            "3003" -> R.font.google_sans_500
+            "3007" -> R.font.google_sans_700
+            else -> return null
         }
-        prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+        val temporary = File.createTempFile("built-in-", ".tmp", previewDir)
+        try {
+            context.resources.openRawResource(resource).use { input ->
+                temporary.outputStream().use { input.copyTo(it) }
+            }
+            check(temporary.renameTo(target)) { "无法写入预览缓存" }
+            return target
+        } finally {
+            temporary.delete()
+        }
     }
 
-    /**
-     * 一次性迁移：旧版下到私有目录（filesDir/fonts）的字体搬进 Download/TokiFonts。
-     * 已在下载目录有同名的跳过（私有副本直接删）；发布失败就留着原文件，下次启动再试。
-     * 全程 runCatching 包住——迁移出任何问题都不能挡启动。
-     */
-    fun migrateLegacyIfNeeded() {
-        runCatching {
-            if (!legacyDir.isDirectory) return
-            val files = legacyDir.listFiles().orEmpty().filter { it.isFile }
-            // .part 残片没有迁移价值，直接清掉。
-            files.filter { it.name.endsWith(".part") }.forEach { it.delete() }
-            val fonts = files.filter { !it.name.endsWith(".part") && it.length() > 0L }
-            if (fonts.isEmpty()) return
-            ensureIndex()
-            for (file in fonts) {
-                if (file.name in index) {
-                    file.delete()
-                    continue
-                }
-                val ok = runCatching { publish(file.name, mimeForExt(file.extension), file) }.isSuccess
-                if (ok) file.delete()
-            }
-        }.onFailure { Log.w(TAG, "旧字体迁移失败", it) }
+    /** Only the custom specimen requests bytes. It never calls publish() or changes download status. */
+    fun previewFile(face: FontFace, allowNetwork: Boolean): File? = synchronized(previewLock) {
+        if (!previewDir.isDirectory) previewDir.mkdirs()
+        val target = previewTarget(face)
+        if (looksValid(target, face.usableExt())) {
+            target.setLastModified(System.currentTimeMillis())
+            return@synchronized target
+        }
+        localCopy(face)?.let { return@synchronized it }
+        File(legacyDir, displayName(face)).takeIf { looksValid(it, face.usableExt()) }
+            ?.let { return@synchronized it }
+        builtInPreview(face, target)?.let { return@synchronized it }
+        if (!allowNetwork) return@synchronized null
+        val raw = File.createTempFile("raw-", ".tmp", previewDir)
+        val unpacked = File.createTempFile("unpacked-", ".tmp", previewDir)
+        try {
+            obtainFont(face, "preview:${face.id}", raw, unpacked) {}
+            check(unpacked.renameTo(target)) { "无法写入预览缓存" }
+            trimPreviewCache(target)
+            target
+        } finally {
+            raw.delete()
+            unpacked.delete()
+        }
+    }
+
+    private fun trimPreviewCache(keep: File) {
+        val files = previewDir.listFiles().orEmpty().filter { it.isFile }
+        var total = files.sumOf { it.length() }
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= 96L * 1024 * 1024) break
+            if (file == keep || file.extension == "tmp") continue
+            val size = file.length()
+            if (file.delete()) total -= size
+        }
     }
 
     fun cancel(faceId: String) {
@@ -251,48 +260,44 @@ class FontStore(private val context: Context) {
 
     fun download(face: FontFace, onProgress: (Float) -> Unit) {
         val partial = part(face)
-        val stagedFile = staged(face)
-        partial.delete()
-        stagedFile.delete()
+        val unpacked = staged(face)
+        try {
+            // This is the only path that exports a font to shared Downloads.
+            obtainFont(face, face.id, partial, unpacked, onProgress)
+            publish(displayName(face), mime(face), unpacked)
+        } finally {
+            partial.delete()
+            unpacked.delete()
+        }
+    }
+
+    private fun obtainFont(
+        face: FontFace, requestId: String, partial: File, stagedFile: File, onProgress: (Float) -> Unit,
+    ) {
         var lastError: Throwable? = null
         for (url in face.urls()) {
+            partial.delete()
+            stagedFile.delete()
             try {
-                fetch(face.id, url, partial, onProgress)
+                fetch(requestId, url, partial, onProgress)
                 if (!looksValid(partial, face.format)) error("下载到的不是字体文件")
                 if (face.sha256.isNotBlank()) verifyFontDownload(partial, face.bytes, face.sha256)
                 when (face.format) {
                     "zip" -> {
                         onProgress(-1f)
                         extractZip(partial, stagedFile, face.innerName)
-                        partial.delete()
                     }
                     "7z" -> {
                         onProgress(-1f)
                         extract7z(partial, stagedFile, face.innerName)
-                        partial.delete()
                     }
-                    else -> {
-                        if (!partial.renameTo(stagedFile)) {
-                            partial.copyTo(stagedFile, overwrite = true)
-                            partial.delete()
-                        }
-                    }
+                    else -> if (!partial.renameTo(stagedFile)) partial.copyTo(stagedFile, overwrite = true)
                 }
-                if (!stagedFile.exists() || stagedFile.length() == 0L || !looksValid(stagedFile, stagedFile.extensionFor(face))) {
-                    error("字体文件为空")
-                }
-                publish(displayName(face), mime(face), stagedFile)
-                stagedFile.delete()
+                if (!looksValid(stagedFile, stagedFile.extensionFor(face))) error("字体文件为空")
                 return
             } catch (cancelled: CancellationException) {
-                partial.delete()
-                stagedFile.delete()
                 throw cancelled
-            } catch (error: Throwable) {
-                // 发布失败不碰下载目录里的旧条目：已下好的版本原样保留，
-                // 状态仍是 Ready，不会因为一次重下失败把好文件弄丢。
-                partial.delete()
-                stagedFile.delete()
+            } catch (error: Exception) {
                 lastError = error
             }
         }
@@ -337,13 +342,20 @@ class FontStore(private val context: Context) {
     }
 
     fun clear() {
-        calls.values.forEach { it.cancel() }
-        calls.clear()
+        calls.keys.filterNot { it.startsWith("preview:") }.forEach(::cancel)
         scan()
         index.values.forEach { runCatching { resolver.delete(it.uri, null, null) } }
         index = emptyMap()
         staging.listFiles()?.forEach { it.delete() }
         typefaceCache.listFiles()?.forEach { it.delete() }
+    }
+
+    fun clearPreviewCache() {
+        calls.keys.filter { it.startsWith("preview:") }.forEach(::cancel)
+        synchronized(previewLock) {
+            previewDir.listFiles().orEmpty().forEach { it.delete() }
+            typefaceCache.listFiles().orEmpty().forEach { it.delete() }
+        }
     }
 
     /** 删掉没有任何进行中任务的暂存残片：进程被杀时 finally/cancel 都跑不到，残片只能在刷新时顺手清。 */
@@ -499,7 +511,6 @@ class FontStore(private val context: Context) {
 
     companion object {
         const val PREFS = "tokifonts"
-        const val KEY_SEEDED = "seeded_ui_fonts"
         val RELATIVE_PATH: String = "${Environment.DIRECTORY_DOWNLOADS}/TokiFonts"
         private const val TAG = "FontStore"
         /** 「设备字体文件」认的字体扩展名。 */

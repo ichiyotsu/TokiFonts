@@ -62,6 +62,7 @@ fun OverlayTitleHeader(
      * SpaceBetween 双组结构），字体列表页放一键下载的头像式独立圆钮，其他页不传。
      */
     trailing: (@Composable () -> Unit)? = null,
+    titleBadge: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val content = MaterialTheme.colorScheme.onSurface
@@ -112,15 +113,22 @@ fun OverlayTitleHeader(
                     hazeState = hazeState,
                     modifier = Modifier.matchParentSize(),
                 )
-                Text(
-                    title,
-                    modifier = Modifier.padding(horizontal = TokiSpacing.titleGlyphInset),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    Modifier.padding(horizontal = TokiSpacing.titleGlyphInset),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    titleBadge?.invoke()
+                }
             }
         }
         if (trailing != null) {

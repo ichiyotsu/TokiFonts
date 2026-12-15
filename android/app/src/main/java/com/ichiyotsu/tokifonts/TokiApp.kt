@@ -107,7 +107,7 @@ fun TokiApp(vm: FontsViewModel, startTab: Int = -1) {
                 vm.tab == 0 && vm.librarySearchOpen -> vm.closeLibrarySearch()
                 vm.tab == 0 && vm.libraryFiltersOpen -> vm.libraryFiltersOpen = false
                 vm.tab == 1 && vm.installSearchOpen && vm.installPage == "fonts" -> { vm.installSearchOpen = false; vm.installSearchQuery = "" }
-                vm.tab == 1 && vm.installPage != "fonts" -> vm.installPage = "fonts"
+                vm.tab == 1 && vm.installPage != "fonts" -> vm.installPage = installerGuideBack(vm.installPage)
                 vm.tab == 2 && vm.settingsPage != "main" -> vm.settingsPage = "main"
             }
         } catch (e: CancellationException) {
@@ -248,6 +248,7 @@ private fun TokiAppContent(
     val headerTitle: String = when {
         vm.tab == 0 && vm.openFamilyId != null -> vm.catalog?.family(vm.openFamilyId!!)?.name ?: "字体"
         vm.tab == 0 -> "字体"
+        vm.tab == 1 && vm.installPage.startsWith("guide:") -> "图文教程"
         vm.tab == 1 && vm.installPage.startsWith("releases:") ->
             InstallerTools.firstOrNull { it.id == vm.installPage.removePrefix("releases:") }?.name ?: "版本"
         vm.tab == 1 && vm.installPage.startsWith("models:") ->
@@ -263,7 +264,7 @@ private fun TokiAppContent(
     }
     val headerBack: (() -> Unit)? = when {
         vm.tab == 0 && vm.openFamilyId != null -> { { vm.openFamilyId = null } }
-        vm.tab == 1 && vm.installPage != "fonts" -> { { vm.installPage = "fonts" } }
+        vm.tab == 1 && vm.installPage != "fonts" -> { { vm.installPage = installerGuideBack(vm.installPage) } }
         vm.tab == 2 && vm.settingsPage != "main" -> { { vm.settingsPage = "main" } }
         else -> null
     }
@@ -274,6 +275,7 @@ private fun TokiAppContent(
         vm.catalog == null -> "error"
         vm.tab == 0 && vm.openFamilyId != null -> "detail:${vm.openFamilyId}"
         vm.tab == 0 -> "library"
+        vm.tab == 1 && vm.installPage.startsWith("guide:") -> vm.installPage
         vm.tab == 1 && vm.installPage.startsWith("releases:") -> vm.installPage
         vm.tab == 1 && vm.installPage.startsWith("models:") -> vm.installPage
         vm.tab == 1 && vm.installPage == "autoconfig" -> "autoconfig"
@@ -334,6 +336,7 @@ private fun TokiAppContent(
                 }
                 key.startsWith("detail:") -> FontDetail(vm, key.removePrefix("detail:"), padding)
                 key == "library" -> LibraryScreen(vm, padding)
+                key.startsWith("guide:") -> InstallerGuidePage(vm, key.removePrefix("guide:"), padding)
                 key.startsWith("releases:") -> InstallToolReleases(vm, key.removePrefix("releases:"), padding)
                 key.startsWith("models:") -> InstallToolModels(vm, key.removePrefix("models:"), padding)
                 key == "autoconfig" -> InstallAutoConfigScreen(vm, padding)
@@ -354,6 +357,7 @@ private fun TokiAppContent(
             hazeState = haze,
             modifier = Modifier.align(Alignment.TopCenter).padding(start = if (wide) 96.dp else 0.dp),
             trailing = headerTrailing,
+            titleBadge = if (vm.tab == 1 && vm.installPage.startsWith("guide:")) { { InstallerGuideBetaBadge() } } else null,
         )
         // 字体页悬浮工具区（筛选 / 计数 / 视图切换药丸）：与筛选面板同理渲染在
         // 骨架层、内容根（hazeSource）之外——内容源采样的消费方必须站在被采样

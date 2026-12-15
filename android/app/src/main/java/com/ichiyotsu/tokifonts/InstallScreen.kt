@@ -282,14 +282,13 @@ private fun systemProperty(key: String): String? = runCatching {
 }.getOrNull()?.takeIf { it.isNotBlank() }
 
 /**
- * 检测本机信息：型号代码（Build.MODEL）、营销名（ro.product.marketname，读不到时用
- * ModelCodeNames 表兜底）、PDA 构建号（从指纹/显示名/Build.ID 解析）、Android 版本、
+ * 检测本机信息：型号代码（Build.MODEL）、营销名（ro.product.marketname；显示时优先使用机型数据库的名称）、PDA 构建号（从指纹/显示名/Build.ID 解析）、Android 版本、
  * One UI 版本（ro.build.version.oneui，多数三星机型读不到，读不到就如实写未读到）。
  * 全程只读 Build 字段与系统属性，不申请任何权限，也不需要用户授权或点按启动。
  */
 private fun readDeviceInfo(): DeviceInfo {
     val model = Build.MODEL.orEmpty()
-    val marketing = systemProperty("ro.product.marketname") ?: ModelCodeNames[model]
+    val marketing = systemProperty("ro.product.marketname")
     val pda = parsePdaBuild(model, Build.FINGERPRINT, Build.DISPLAY, Build.ID)
     // ro.build.version.oneui 是编码整数（90000 = One UI 9），必须解码后再显示。
     val oneUi = formatOneUiVersion(systemProperty("ro.build.version.oneui"))
@@ -333,7 +332,7 @@ fun InstallAutoConfigScreen(vm: FontsViewModel, padding: PaddingValues) {
             Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
                     Text("这台设备", style = MaterialTheme.typography.titleLarge)
-                    DeviceInfoRow("机型", info.marketingName?.takeIf { it.isNotBlank() } ?: info.modelCode.ifBlank { "未读到" })
+                    DeviceInfoRow("机型", deviceModelDisplayName(info.modelCode, info.marketingName).ifBlank { "未读到" })
                     DeviceInfoRow("型号代码", info.modelCode.ifBlank { "未读到" })
                     DeviceInfoRow("固件构建", info.pdaBuild ?: "未解析到")
                     DeviceInfoRow("Android 版本", info.androidVersion.ifBlank { "未读到" })

@@ -260,8 +260,6 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
             try {
                 val json = getApplication<Application>().assets.open("catalog.json").bufferedReader().use { it.readText() }
                 val parsed = Catalog.parse(json)
-                store.migrateLegacyIfNeeded()
-                store.seedIfFirstLaunch()
                 onMain {
                     catalog = parsed
                     refreshLocal()
@@ -276,11 +274,9 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     fun prepareForTest() {
         val json = getApplication<Application>().assets.open("catalog.json").bufferedReader().use { it.readText() }
         catalog = Catalog.parse(json)
-        store.migrateLegacyIfNeeded()
-        store.seedIfFirstLaunch()
         refreshLocal()
         catalog?.face("3001")?.let { face ->
-            store.localCopy(face)?.let { file -> typefaces.put(typeKey(face, null), Typeface.createFromFile(file)) }
+            store.previewFile(face, allowNetwork = false)?.let { file -> typefaces.put(typeKey(face, null), Typeface.createFromFile(file)) }
         }
     }
 
@@ -600,6 +596,14 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         refreshLocal()
     }
 
+    fun clearPreviewCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            store.clearPreviewCache()
+            typefaces.evictAll()
+            onMain { flash("已清除预览缓存，正式下载未受影响") }
+        }
+    }
+
     fun clearAll() {
         jobs.values.toList().forEach { it.cancel() }
         jobs.clear()
@@ -625,27 +629,25 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
 
     fun cachedTypeface(face: FontFace, wght: Int?): Typeface? = typefaces.get(typeKey(face, wght))
 
-    suspend fun typefaceFor(face: FontFace, wght: Int?): Typeface? = withContext(Dispatchers.IO) {
-        // 成品在 MediaStore 里，Typeface.Builder 只吃本地文件：按需拷一份到 cacheDir。
-        val file = store.localCopy(face) ?: return@withContext null
-        val key = typeKey(face, wght)
-        typefaces.get(key)?.let { return@withContext it }
-        // 文件头校验只看前 12 字节，截断/损坏的字体到这里才可能暴露：创建失败就标为失败，
-        // 让用户能重新下载，而不是每次打开列表/详情都走到无保护的 Typeface 创建。
-        val built = runCatching {
-            if (face.variable && wght != null) {
-                Typeface.Builder(file).setFontVariationSettings("'wght' ${wght.coerceIn(1, 1000)}").build()
-            } else {
-                Typeface.createFromFile(file)
+    suspend fun typefaceFor(face: FontFace, wght: Int?, allowPreviewDownload: Boolean = false): Typeface? =
+        withContext(Dispatchers.IO) {
+            val key = typeKey(face, wght)
+            typefaces.get(key)?.let { return@withContext it }
+            val result = try {
+                val file = store.previewFile(face, allowPreviewDownload) ?: return@withContext null
+                if (face.variable && wght != null) {
+                    Typeface.Builder(file).setFontVariationSettings("'wght' ${wght.coerceIn(1, 1000)}").build()
+                } else {
+                    Typeface.createFromFile(file)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@withContext null
             }
-        }.getOrNull()
-        if (built == null) {
-            setStatus(face.id, FaceStatus.Failed("字体文件损坏，请重新下载"))
-            return@withContext null
+            typefaces.put(key, result)
+            result
         }
-        typefaces.put(key, built)
-        built
-    }
 
     // ---- 设备字体文件（设置 → 存储 → 设备字体文件）----
     /** 最近一次扫描到的设备字体文件（Download 目录下、MediaStore 对本应用可见的字体文件）。 */

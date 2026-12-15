@@ -3,6 +3,7 @@
 package com.ichiyotsu.tokifonts
 
 import android.graphics.Typeface as AndroidTypeface
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,13 +67,21 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily as ComposeFontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -320,32 +329,30 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                 }
             }
             Spacer(Modifier.weight(1f))
-            // 视图切换：列表 / 网格两段（参考图第三段 gallery 在本应用没有对应形态，不做）。
-            // 选中指示就是选中项背后的一块大圆角矩形（12dp 圆角），几何在模糊开/关
-            // 两态下完全一致：容器恒 96×44dp，Row 恒带 4dp 内衬，指示恒 44×36dp，
-            // 朝向容器边框的三边（上、下、外侧）与边框等距 4dp。旧实现指示是与容器
-            // 同高的整颗药丸、四边贴边：模糊关时容器有 3dp 强调色边框，药丸直接
-            // 贴上边框；模糊开时边框只剩 1dp 细线，两态下指示的可见几何不一致。
-            // 背板边框画在自身边界内、不参与布局，所以统一几何只需固定容器与
-            // 内衬，模糊开关只换背板的底色/边框画法，指示尺寸不动。
-            Surface(
-                shape = pillShape,
-                color = Color.Transparent,
-                modifier = Modifier.height(44.dp),
-            ) {
+            // Radius = outer 22dp minus the 4dp inset, for concentric edges in both glass modes.
+            Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(44.dp)) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
                     Row(Modifier.fillMaxHeight().padding(4.dp)) {
-                        listOf(0 to "view_list", 1 to "grid_view").forEach { (mode, icon) ->
-                            val selected = vm.libraryViewMode == mode
-                            Surface(
-                                onClick = { vm.libraryViewMode = mode },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                modifier = Modifier.width(44.dp).fillMaxHeight(),
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Symbol(icon, size = 20.dp, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                        listOf("列表视图", "网格视图").forEachIndexed { mode, label ->
+                            val active = vm.libraryViewMode == mode
+                            TokiLongPressLabel(label, Modifier.width(44.dp).fillMaxHeight(), below = true) {
+                                Surface(
+                                    onClick = { vm.libraryViewMode = mode },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                    modifier = Modifier.fillMaxSize().semantics {
+                                        contentDescription = label
+                                        selected = active
+                                    },
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        LibraryLayoutIcon(
+                                            grid = mode == 1,
+                                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -407,43 +414,61 @@ fun familyMetaLine(family: FontFamily, sectionName: String): String {
     return "${weights}个字重 · $provider"
 }
 
-/**
- * 一套字体的预览字形解析（列表行与网格共用）：已下载优先的 face + 它的 Typeface
- * （没下好为 null，先走系统字体）。预览 face 没下好时在后台静默取缓存——复用
- * per-face 下载状态机当不可见的缓存抓取（与详情页自动预览同一口径：不限网络、
- * 不限体积，需要就取），下好后经下载存储持久化（Download/TokiFonts），状态变
- * Ready 后不再重复取，上面的 Effect 换上真实字形。界面上没有任何按钮、徽标
- * 或进度，用户无感知；取不到就一直用系统字体。
- */
+/** Both glyphs have an 18dp square optical envelope and the same rounded 1.6dp strokes. */
 @Composable
-private fun rememberFamilyPreview(vm: FontsViewModel, family: FontFamily): Pair<AndroidTypeface?, Boolean> {
-    val preview = vm.previewFace(family)
-    val status = preview?.let { vm.status(it.id) }
-    val previewReady = status is FaceStatus.Ready
-    var typeface by remember(preview?.id) { mutableStateOf(preview?.let { vm.cachedTypeface(it, null) }) }
-    LaunchedEffect(preview?.id, previewReady) {
-        typeface = if (previewReady) preview?.let { vm.typefaceFor(it, null) } else null
-    }
-    LaunchedEffect(preview?.id, status) {
-        val face = preview ?: return@LaunchedEffect
-        // Browsing hundreds of OFL fonts must not silently queue their TTFs.
-        if (family.group != "ofl" && status is FaceStatus.Absent) {
-            vm.download(face)
+private fun LibraryLayoutIcon(grid: Boolean, color: Color) = Canvas(Modifier.size(18.dp)) {
+    val stroke = 1.6.dp.toPx()
+    val inset = stroke / 2
+    if (grid) {
+        val gap = 3.dp.toPx()
+        val side = (size.width - gap - 2 * inset) / 2f
+        repeat(2) { row ->
+            repeat(2) { column ->
+                drawRoundRect(
+                    color, Offset(inset + (side + gap) * column, inset + (side + gap) * row),
+                    Size(side, side), CornerRadius(1.3.dp.toPx()), style = Stroke(stroke),
+                )
+            }
+        }
+    } else {
+        for (y in listOf(inset, size.height / 2f, size.height - inset)) {
+            drawLine(color, Offset(inset, y), Offset(size.width - inset, y), stroke, StrokeCap.Round)
         }
     }
-    return typeface to previewReady
 }
 
-/**
- * 列表模式的一套字体（无卡片）：族名 → 元信息行 → 大预览句（自身字体、单行切断），
- * 底部发丝线分隔。预览的下载对用户不可见（后台静默取缓存，见 rememberFamilyPreview），
- * 行里不再有「下载预览字体」按钮和「已下载」计数。
- */
+/** Font list never requests font binaries. Only the user's explicit custom specimen in detail can. */
+@Composable
+private fun FontListSpecimen(vm: FontsViewModel, family: FontFamily, size: Int) {
+    val face = family.initialFace()
+    val custom = vm.libraryPreviewOverride.ifBlank { vm.previewFor(family.id) }.ifBlank { DEFAULT_PREVIEW }
+    var localTypeface by remember(face?.id, custom) { mutableStateOf<AndroidTypeface?>(null) }
+    LaunchedEffect(face?.id, custom, face?.let { vm.status(it.id) }) {
+        localTypeface = if (custom == DEFAULT_PREVIEW) null else face?.let { vm.typefaceFor(it, null) }
+    }
+    val typeface = localTypeface
+    if (custom != DEFAULT_PREVIEW && typeface != null) {
+        Text(
+            text = custom,
+            fontSize = size.sp,
+            lineHeight = (size * 1.27f).sp,
+            fontFamily = ComposeFontFamily(ComposeTypeface(typeface)),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+        )
+    } else {
+        BundledFontSpecimen(face, size)
+        if (custom != DEFAULT_PREVIEW) {
+            Text("打开详情预览自定义文字", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
 @Composable
 private fun FamilyRow(vm: FontsViewModel, family: FontFamily) {
     val catalog = vm.catalog
     val sectionName = catalog?.sections?.firstOrNull { it.id == family.section }?.name.orEmpty()
-    val (typeface, _) = rememberFamilyPreview(vm, family)
     Column(
         Modifier.fillMaxWidth().clickable { vm.openFamilyId = family.id }
             .padding(vertical = TokiSpacing.lg),
@@ -455,19 +480,7 @@ private fun FamilyRow(vm: FontsViewModel, family: FontFamily) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = if (family.group == "ofl" && typeface == null) "打开预览"
-            else vm.libraryPreviewOverride.ifBlank { vm.previewFor(family.id) }.ifBlank { DEFAULT_PREVIEW },
-            style = TextStyle(
-                fontSize = vm.libraryPreviewSizeSp.sp,
-                lineHeight = (vm.libraryPreviewSizeSp * 1.27f).sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = typeface?.let { ComposeFontFamily(ComposeTypeface(it)) },
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-        )
+        FontListSpecimen(vm, family, vm.libraryPreviewSizeSp)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
@@ -477,7 +490,6 @@ private fun FamilyRow(vm: FontsViewModel, family: FontFamily) {
 private fun FamilyGridCell(vm: FontsViewModel, family: FontFamily) {
     val catalog = vm.catalog
     val sectionName = catalog?.sections?.firstOrNull { it.id == family.section }?.name.orEmpty()
-    val (typeface, _) = rememberFamilyPreview(vm, family)
     Column(
         Modifier.fillMaxWidth().clickable { vm.openFamilyId = family.id }
             .padding(vertical = TokiSpacing.sm),
@@ -491,19 +503,7 @@ private fun FamilyGridCell(vm: FontsViewModel, family: FontFamily) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            text = if (family.group == "ofl" && typeface == null) "打开预览"
-            else vm.libraryPreviewOverride.ifBlank { vm.previewFor(family.id) }.ifBlank { DEFAULT_PREVIEW },
-            style = TextStyle(
-                fontSize = (vm.libraryPreviewSizeSp * 0.7f).sp,
-                lineHeight = (vm.libraryPreviewSizeSp * 0.9f).sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = typeface?.let { ComposeFontFamily(ComposeTypeface(it)) },
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-        )
+        FontListSpecimen(vm, family, (vm.libraryPreviewSizeSp * 0.7f).toInt())
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
@@ -694,29 +694,28 @@ fun FontDetail(vm: FontsViewModel, familyId: String, padding: PaddingValues) {
     var previewSize by remember(family.id) { mutableIntStateOf(32) }
     var axis by remember(selected?.id) { mutableFloatStateOf((selected?.weight ?: 400).toFloat()) }
     val state = selected?.let { vm.status(it.id) } ?: FaceStatus.Absent
-    var typeface by remember(selected?.id) {
-        mutableStateOf(selected?.let { vm.cachedTypeface(it, null) })
-    }
-    val selectedReady = state is FaceStatus.Ready
-    LaunchedEffect(selected?.id, axis, selectedReady) {
+    val sample = vm.previewFor(family.id)
+    val useBundled = selected != null && selected.id == family.initialFace()?.id &&
+        sample == DEFAULT_PREVIEW && (!selected.variable || axis.toInt() == selected.weight)
+    var typeface by remember(selected?.id) { mutableStateOf<AndroidTypeface?>(null) }
+    var failedPreview by remember(selected?.id, sample) { mutableStateOf(false) }
+    var retryPreview by remember(selected?.id) { mutableIntStateOf(0) }
+    LaunchedEffect(selected?.id, axis.toInt(), useBundled, state is FaceStatus.Ready, retryPreview) {
         val face = selected ?: return@LaunchedEffect
-        // 非 Ready 时必须把 typeface 清空：旧逻辑只在 Ready 时赋值，删掉本地文件后
-        // 本地状态还攥着旧 Typeface 对象，预览会继续拿已删字体的字形充数。
-        typeface = if (selectedReady) vm.typefaceFor(face, if (face.variable) axis.toInt() else null) else null
-    }
-    LaunchedEffect(selected?.id) {
-        val face = selected ?: return@LaunchedEffect
-        // 预览 face 需要就取：不限网络、不限体积；下好后持久化，不再重复取。
-        if (vm.status(face.id) is FaceStatus.Absent) vm.download(face)
+        failedPreview = false
+        if (useBundled) {
+            typeface = null
+        } else {
+            typeface = vm.typefaceFor(face, if (face.variable) axis.toInt() else null, allowPreviewDownload = true)
+            failedPreview = typeface == null
+        }
     }
     Column(
         Modifier.fillMaxSize().contentEdgeFade().verticalScroll(rememberScrollState()).padding(padding.asPagePadding()),
         verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
     ) {
-        PreviewEditor(vm, family.id, typeface, previewSize)
-        // 预览不再有自己的下载钮（用户要求删除）：预览 face 由上面的自动下载
-        // LaunchedEffect 在后台静默取（不限网络与体积），逐字重的正式下载在
-        // 下面 DownloadBlock 的底部面板里。
+        PreviewEditor(vm, family.id, typeface, previewSize, selected.takeIf { useBundled }, failedPreview)
+        if (failedPreview) TextButton(onClick = { retryPreview++ }) { Text("重试预览") }
         if (selected == null) {
             Text(family.statusDetail.ifBlank { "这个名字还没有字体文件。" }, style = MaterialTheme.typography.bodyMedium)
         } else {
@@ -794,7 +793,10 @@ fun FontDetail(vm: FontsViewModel, familyId: String, padding: PaddingValues) {
  * 框永远不会变空白。查看态仍是原来的字体 / 字号 / 行高渲染。
  */
 @Composable
-private fun PreviewEditor(vm: FontsViewModel, familyId: String, typeface: AndroidTypeface?, size: Int) {
+private fun PreviewEditor(
+    vm: FontsViewModel, familyId: String, typeface: AndroidTypeface?, size: Int,
+    bundledFace: FontFace?, failedPreview: Boolean,
+) {
     val current = vm.previewFor(familyId)
     var editing by remember(familyId) { mutableStateOf(false) }
     var draft by remember(familyId) { mutableStateOf(current) }
@@ -862,13 +864,20 @@ private fun PreviewEditor(vm: FontsViewModel, familyId: String, typeface: Androi
                 Modifier.fillMaxWidth().padding(TokiSpacing.xl).clickable { draft = current; editing = true },
                 verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
             ) {
-                Text(
-                    text = current,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = textStyle,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                when {
+                    bundledFace != null -> BundledFontSpecimen(bundledFace, size)
+                    typeface != null -> Text(
+                        text = current,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = textStyle,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    else -> Text(
+                        if (failedPreview) "无法加载自定义预览" else "正在加载预览…",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 // “可点编辑”的提示，顺带说明 × 删掉之后恢复全局预览的办法：清空再提交。
                 Text(
                     "轻点文字可编辑，清空后恢复全局预览",

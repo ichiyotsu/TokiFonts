@@ -201,3 +201,14 @@ object ModelDb {
         return Snapshot(version, updatedAt, models, firmware)
     }
 }
+
+/** Render the exact device generation/variant when its hardware model is known locally. */
+internal fun deviceModelDisplayName(modelCode: String, marketingName: String?): String {
+    val model = modelCode.trim()
+    val normalized = model.uppercase()
+    return ModelDb.ownerOf(model)?.model?.name
+        ?: ModelDb.builtin.byCode[normalized]?.model?.name
+        ?: marketingName?.trim()?.takeIf { it.isNotEmpty() && !it.equals(model, ignoreCase = true) }
+        ?: ModelCodeNames[normalized]
+        ?: model
+}

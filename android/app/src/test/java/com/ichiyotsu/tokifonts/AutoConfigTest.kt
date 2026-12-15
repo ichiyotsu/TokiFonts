@@ -6,6 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoConfigTest {
+    @Test fun deviceNameUsesKnownConsumerVariantInsteadOfGenericSystemName() {
+        assertEquals("Galaxy S24+", deviceModelDisplayName(" sm-s9260 ", "Galaxy S24"))
+        assertEquals("Galaxy S24 Ultra", deviceModelDisplayName("SM-S928B", "SM-S928B"))
+    }
+
+    @Test fun deviceNameFallsBackWithoutGuessingUnknownGalaxyVariant() {
+        assertEquals("Pixel 9", deviceModelDisplayName("Pixel 9", null))
+        assertEquals("SM-X999", deviceModelDisplayName("SM-X999", " sm-x999 "))
+        assertEquals("Example Phone", deviceModelDisplayName("X-99", " Example Phone "))
+        assertEquals("", deviceModelDisplayName(" ", null))
+    }
+
     private fun tool(id: String, name: String, category: ToolCategory, steps: List<String> = listOf("步骤")) =
         InstallerTool(id, name, "摘要", "下载", "https://example.com/dl", "官网", "https://example.com", "o/r", category, steps, "")
 
