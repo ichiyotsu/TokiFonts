@@ -1,0 +1,100 @@
+name: Verify and publish revised TokiFonts 0.1.14
+on:
+  push:
+    branches: [akiho/publish-tokifonts-014-revision]
+permissions:
+  contents: write
+concurrency:
+  group: tokifonts-release-0.1.14-revision
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 27
+    env:
+      SOURCE: 731fb41312a60e366284d2fe830a8941d2c9b9c8
+      BASE: 35e21ff431086918ebe4d0762fcd458a71a5733b
+      CERT: 52c3ba58e13b2b863e02af2440ae7adc534319e3be068678ce0a6a94df49aefe
+      PRIOR_APK: sha256:316f101877dbe1941810e557af575efecd253f8971e51687ac85dcab0b9f4eef
+      RELEASE_ID: 483037058
+      APK: TokiFonts-0.1.14.apk
+      TAG: v0.1.14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 731fb41312a60e366284d2fe830a8941d2c9b9c8
+          fetch-depth: 5
+          sparse-checkout: |
+            android
+            .github/release-notes
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Restore established signing identity
+        env:
+          KEYSTORE_B64: ${{ secrets.TOKI_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test -n "$KEYSTORE_B64"
+          mkdir -p "$HOME/.android" "$HOME/.config/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          cp "$HOME/.android/debug.keystore" "$HOME/.config/.android/debug.keystore"
+          if [ -n "${ANDROID_SDK_HOME:-}" ]; then
+            mkdir -p "$ANDROID_SDK_HOME/.android"
+            cp "$HOME/.android/debug.keystore" "$ANDROID_SDK_HOME/.android/debug.keystore"
+          fi
+      - name: Run Android tests and build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --max-workers=2
+      - name: Verify package, certificate, catalog and every specimen
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$APK" > badging.txt
+          grep -F "package: name='com.ichiyotsu.tokifonts' versionCode='16' versionName='0.1.14'" badging.txt
+          "$tools/apksigner" verify --print-certs "$APK" | tee signer.txt
+          grep -Fq "$CERT" signer.txt
+          sha256sum "$APK"
+          python - <<'PY'
+          import json, os, zipfile
+          with zipfile.ZipFile(os.environ['APK']) as apk:
+              members = set(apk.namelist())
+              c = json.loads(apk.read('assets/catalog.json'))
+              idx = json.loads(apk.read('assets/font-previews/index.json'))
+              assert len(c['families']) == 525
+              assert sum(x['group']=='ofl' for x in c['families']) == 499
+              assert len(idx) == 523 and all(f'assets/font-previews/{path}.png' in members for path in idx)
+              assert all(len(apk.read(f'assets/font-previews/{path}.png')) < 100_000 for path in idx)
+              assert not any(n.startswith('assets/font-previews/') and n.lower().endswith(('.ttf','.otf')) for n in members)
+              assert os.path.getsize(os.environ['APK']) < 72*1024*1024
+              print('523 offline specimens; 499 downloadable OFL families')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokiFonts-0.1.14-rev16
+          path: TokiFonts-0.1.14.apk
+      - name: Replace only the withdrawn draft release and verify before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = ichiyotsu/Tokifonts
+          test "$(git ls-remote origin refs/heads/Main | cut -f1)" = "$BASE"
+          test "$(git ls-remote origin "refs/tags/$TAG" | cut -f1)" = "$BASE"
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          gh api "repos/ichiyotsu/Tokifonts/releases/$RELEASE_ID" | jq -e --arg prev "$PRIOR_APK" --arg apk "$APK" --arg tag "$TAG" '.draft==true and .tag_name==$tag and (.assets|any(.name==$apk and .digest==$prev))'
+          gh release upload "$TAG" "$APK" --clobber
+          expected=$(sha256sum "$APK" | cut -d ' ' -f1)
+          gh release download "$TAG" --pattern "$APK" --dir /tmp/toki-revised-release
+          test "$(sha256sum "/tmp/toki-revised-release/$APK" | cut -d ' ' -f1)" = "$expected"
+          git push --atomic --force-with-lease="refs/tags/$TAG:$BASE" origin "$SOURCE:refs/heads/Main" "$SOURCE:refs/tags/$TAG"
+          gh release edit "$TAG" --title "0.1.14" --notes-file .github/release-notes/0.1.14.md --draft=false --latest
+          gh release view "$TAG" --json url,isDraft,isPrerelease,tagName
