@@ -1,0 +1,37 @@
+name: Build offline font specimens only
+on:
+  push:
+    branches: [akiho/build-offline-font-specimens]
+permissions:
+  contents: write
+jobs:
+  specimens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            android
+            Fonts/OFL
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Render originals to small offline images
+        run: |
+          set -euo pipefail
+          python -m pip install Pillow==11.3.0 fonttools==4.61.1
+          command -v 7z || (sudo apt-get update -qq && sudo apt-get install -y p7zip-full)
+          python android/tools/build_previews.py
+          python -c 'import json; assert len(json.load(open("android/app/src/main/assets/font-previews/index.json")))==523'
+      - name: Store images on a feature branch only; never release
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = ichiyotsu/Tokifonts
+          test -z "$(git ls-remote origin refs/heads/akiho/offline-font-specimen-assets)"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git restore --staged .
+          git add android/app/src/main/assets/font-previews
+          git commit -m 'Add 523 verified offline specimen images'
+          git push origin HEAD:refs/heads/akiho/offline-font-specimen-assets
