@@ -13,8 +13,8 @@ android {
         // TokiUI android.md：目标 Android 16 及以上（minSdk 36）。
         minSdk = 36
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.1.14"
+        versionCode = 17
+        versionName = "0.1.15"
     }
     buildTypes {
         release {
