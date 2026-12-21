@@ -9,6 +9,7 @@ Planned names with no file are kept as empty families.
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 import re
 import sys
 from pathlib import Path
@@ -424,6 +425,20 @@ FAMILIES = [
         "faces": [],
     },
     {
+        "id": "toki-original-canva-sans",
+        "name": "Canva Sans",
+        "nameEn": "Canva Sans",
+        "group": "community",
+        "section": "toki-originals",
+        "dir": "Fonts/Originals/Canva Sans",
+        "summary": "TokiFonts 作者提供的原创西文字体，包含常规、中等、粗体及对应斜体。与 Canva 品牌的同名字体无关。",
+        "license": "经作者许可，由 TokiFonts 公开字体库分发。未声明为开源字体。",
+        "credit": "TokiFonts",
+        "tags": ["西文", "原创"],
+        "sources": ["TokiFonts"],
+        "localOriginal": True,
+    },
+    {
         "id": "shanghai-modeng",
         "name": "上海摩登体",
         "nameEn": "Shanghai Modeng",
@@ -587,8 +602,12 @@ def collect_family(spec: dict) -> dict:
             if face["weightName"] == "Regular" and "variable" not in compact(path.name) and spec["id"] in {"oppo-sans", "harmony-sans", "source-han-sans"}:
                 face["weightName"] = "Variable"
                 face["weightLabel"] = "可变"
+        if spec.get("localOriginal"):
+            face["id"] = f'{spec["id"]}-{face["weight"]}' + ("-italic" if face["italic"] else "")
+            face["ref"] = "Main"
+            face["sha256"] = sha256(path.read_bytes()).hexdigest()
         faces.append(face)
-    out = {k: v for k, v in spec.items() if k not in {"dir", "include", "exclude", "variable", "inner"}}
+    out = {k: v for k, v in spec.items() if k not in {"dir", "include", "exclude", "variable", "inner", "localOriginal"}}
     out["faces"] = faces
     return out
 
@@ -615,7 +634,7 @@ def main() -> None:
     errors: list[str] = []
     for fam in families:
         for face in fam["faces"]:
-            if not face["repo"].endswith("Tokifonts"):
+            if not face["repo"].endswith("Tokifonts") or face["ref"] != "Pro":
                 continue
             options = by_size.get(face["bytes"], [])
             if len(options) == 1:
@@ -668,7 +687,7 @@ def main() -> None:
             {"id": "co", "name": "公司字库", "code": "CO", "blurb": "公司与系统字体。Tokifonts 的 CO，加上 Resource 的 Samsung、Apple、Google，以及 Corporate 里的微软和 Adobe。"},
             {"id": "brd", "name": "品牌主题", "code": "BRD", "blurb": "品牌字体。Tokifonts 的 BRD，加上 Resource Corporate 里的小米、OPPO、华为、抖音、保时捷和 Canva。"},
             {"id": "city", "name": "城市主题", "code": "CITY", "blurb": "城市字体。Tokifonts 的 CITY 与 Resource 的 Cities。"},
-            {"id": "community", "name": "社区贡献", "code": "COMMUNITY", "blurb": "只在 TokiFontsResource 的 Community-contributed 分支。按原目录分成手写体和其他字体。"},
+            {"id": "community", "name": "社区贡献", "code": "COMMUNITY", "blurb": "包括 TokiFonts 作者原创字体，以及 TokiFontsResource 的社区手写体和其他字体。"},
         ],
         "sections": [
             *({"id": f"ofl-{key.lower()}", "name": value[0], "group": "ofl"} for key, value in OFL_SECTIONS.items()),
@@ -684,6 +703,7 @@ def main() -> None:
             {"id": "porsche", "name": "保时捷", "group": "brd"},
             {"id": "canva", "name": "Canva", "group": "brd"},
             {"id": "shanghai", "name": "上海", "group": "city"},
+            {"id": "toki-originals", "name": "TokiFonts 原创", "group": "community"},
             {"id": "handwriting", "name": "手写体", "group": "community"},
             {"id": "other", "name": "其他字体", "group": "community"},
         ],

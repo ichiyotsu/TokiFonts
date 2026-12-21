@@ -10,9 +10,9 @@ class CatalogTest {
         val catalog = Catalog.parse(File("src/main/assets/catalog.json").readText())
         assertEquals("0.1.1", catalog.dataVersion)
         assertEquals(listOf("ofl", "co", "brd", "city", "community"), catalog.groups.map { it.id })
-        assertEquals(26, catalog.families.count { it.group != "ofl" })
+        assertEquals(27, catalog.families.count { it.group != "ofl" })
         val faces = catalog.families.filter { it.group != "ofl" }.flatMap { it.faces }
-        assertEquals(129, faces.size)
+        assertEquals(135, faces.size)
         assertEquals(faces.map { it.id }.size, faces.map { it.id }.toSet().size)
         assertEquals(0, catalog.family("breeze-sans")!!.faces.size)
         assertEquals(0, catalog.family("canva-sans")!!.faces.size)
@@ -36,6 +36,25 @@ class CatalogTest {
         val ping = catalog.family("pingfang-sc")!!.faces.first { it.id == "2006" }
         assertTrue(ping.urls().first().contains("ichiyotsu/Tokifonts/Pro/"))
         assertTrue(ping.urls()[1].contains("TokiFontsResource/Apple/"))
+    }
+
+    @Test fun tokiOriginalCanvaSansIsSeparateFromTheBrandPlaceholder() {
+        val catalog = Catalog.parse(File("src/main/assets/catalog.json").readText())
+        val family = catalog.family("toki-original-canva-sans")!!
+        assertEquals("Canva Sans", family.name)
+        assertEquals("TokiFonts", family.credit)
+        assertEquals("toki-originals", family.section)
+        assertEquals(
+            setOf(400 to false, 400 to true, 500 to false, 500 to true, 700 to false, 700 to true),
+            family.faces.map { it.weight to it.italic }.toSet(),
+        )
+        assertEquals(6, family.faces.size)
+        assertEquals("toki-original-canva-sans-400", family.initialFace()!!.id)
+        assertTrue(family.faces.all {
+            it.format == "otf" && it.ref == "Main" && it.sha256.matches(Regex("[a-f0-9]{64}")) &&
+                it.urls().single().contains("/Main/Fonts/Originals/Canva%20Sans/")
+        })
+        assertEquals(emptyList<FontFace>(), catalog.family("canva-sans")!!.faces)
     }
 
     @Test fun previewFacePrefersDownloadedFace() {
