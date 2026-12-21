@@ -58,7 +58,7 @@ jobs:
           "$tools/aapt" dump badging "$APK" > badging.txt
           grep -F "package: name='com.ichiyotsu.tokifonts' versionCode='17' versionName='0.1.15'" badging.txt
           "$tools/apksigner" verify --print-certs "$APK" | tee signer.txt
-          test "$(awk -F': ' '/certificate SHA-256 digest/{print $2}' signer.txt)" = "$CERT"
+          test "$(awk -F': ' '/certificate SHA-256 digest/{print $NF}' signer.txt)" = "$CERT"
           python - <<'PY'
           import json, os, zipfile, hashlib
           from pathlib import Path
