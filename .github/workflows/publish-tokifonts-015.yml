@@ -1,0 +1,94 @@
+name: Verify and publish revised TokiFonts 0.1.15
+on:
+  push:
+    branches: [akiho/publish-tokifonts-015]
+permissions:
+  contents: write
+concurrency:
+  group: tokifonts-release-0.1.15-revision
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 27
+    env:
+      SOURCE: 81c674df61599412429a237be1516312150fcc4d
+      CERT: 52c3ba58e13b2b863e02af2440ae7adc534319e3be068678ce0a6a94df49aefe
+      APK: TokiFonts-0.1.15.apk
+      TAG: v0.1.15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 81c674df61599412429a237be1516312150fcc4d
+          fetch-depth: 5
+          sparse-checkout: |
+            android
+            Fonts/Originals
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Restore established signing identity
+        env:
+          KEYSTORE_B64: ${{ secrets.TOKI_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test -n "$KEYSTORE_B64"
+          mkdir -p "$HOME/.android" "$HOME/.config/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          cp "$HOME/.android/debug.keystore" "$HOME/.config/.android/debug.keystore"
+          if [ -n "${ANDROID_SDK_HOME:-}" ]; then
+            mkdir -p "$ANDROID_SDK_HOME/.android"
+            cp "$HOME/.android/debug.keystore" "$ANDROID_SDK_HOME/.android/debug.keystore"
+          fi
+      - name: Run Android tests and build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --max-workers=2
+      - name: Verify package, signature and bundled Canva Sans entry
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$APK" > badging.txt
+          grep -F "package: name='com.ichiyotsu.tokifonts' versionCode='17' versionName='0.1.15'" badging.txt
+          "$tools/apksigner" verify --print-certs "$APK" | tee signer.txt
+          test "$(awk -F': ' '/certificate SHA-256 digest/{print $2}' signer.txt)" = "$CERT"
+          python - <<'PY'
+          import json, os, zipfile, hashlib
+          from pathlib import Path
+          with zipfile.ZipFile(os.environ['APK']) as apk:
+              families = json.loads(apk.read('assets/catalog.json'))['families']
+              rows = [row for row in families if row['id'] == 'toki-original-canva-sans']
+              assert len(rows) == 1 and rows[0]['name'] == 'Canva Sans'
+              faces = rows[0]['faces']
+              assert len(faces) == 6 and {(f['weight'], f['italic']) for f in faces} == {(w, i) for w in [400, 500, 700] for i in [False, True]}
+              for f in faces:
+                  body = Path(f['path']).read_bytes()
+                  assert len(body) == f['bytes'] and hashlib.sha256(body).hexdigest() == f['sha256']
+              assert apk.read('assets/font-previews/toki-original-canva-sans-400.png').startswith(b'\x89PNG')
+              print('All six exact OTF files match catalog; offline preview is inside the signed APK')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokiFonts-0.1.15-verified
+          path: TokiFonts-0.1.15.apk
+      - name: Publish verified Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REPOSITORY,,}" = "ichiyotsu/tokifonts"
+          test "$(git ls-remote origin refs/heads/Main | cut -f1)" = "$SOURCE"
+          test -z "$(git ls-remote origin "refs/tags/$TAG")"
+          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --draft --title "0.1.15" --notes "新增 Canva Sans：常规、中等、粗体及对应斜体，共 6 款，可离线预览并下载。"
+          expected=$(sha256sum "$APK" | cut -d ' ' -f1)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir "$RUNNER_TEMP/tokifonts-publish"
+          test "$(sha256sum "$RUNNER_TEMP/tokifonts-publish/$APK" | cut -d ' ' -f1)" = "$expected"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease,tagName
