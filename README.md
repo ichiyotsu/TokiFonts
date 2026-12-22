@@ -1,9 +1,13 @@
 <div align="center">
 
-<h1>TokiFonts</h1>
-<h3>轻量级字体浏览与管理工具</h3>
+<img src="docs/readme/tokifonts-cover.gif" alt="TokiFonts" width="100%">
 
-<h3><a href="https://github.com/ichiyotsu/TokiFonts/releases/latest">Apk ↗</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://ichiyotsu.github.io/tokipage/software/tokifonts/">Website ↗</a></h3>
+<p>
+  <a href="https://github.com/ichiyotsu/TokiFonts/releases/latest"><img src="https://img.shields.io/github/v/release/ichiyotsu/TokiFonts?label=APK&amp;display_name=release&amp;labelColor=555555&amp;color=7661dc" alt="APK"></a>
+  <a href="https://github.com/ichiyotsu/TokiFonts/releases/latest"><img src="https://img.shields.io/badge/Last%20update-2026--12--15-2ea44f?labelColor=555555" alt="Last update: 2026-12-15"></a>
+</p>
+
+<h3><a href="https://ichiyotsu.github.io/tokipage/software/tokifonts/">Website ↗</a></h3>
 
 </div>
 
