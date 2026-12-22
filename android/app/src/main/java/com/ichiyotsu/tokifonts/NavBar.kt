@@ -172,6 +172,9 @@ fun ExpressiveBottomBar(
     }
 }
 
+internal fun isBottomNavDragStart(horizontal: Float, vertical: Float, touchSlop: Float): Boolean =
+    horizontal > touchSlop && horizontal >= vertical
+
 @Composable
 private fun SlidingNavItems(
     entries: List<NavEntry>,
@@ -191,8 +194,7 @@ private fun SlidingNavItems(
     val lift = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     var dragSlot by remember { mutableStateOf<Float?>(null) }
-    var pressed by remember { mutableStateOf(false) }
-    var pressedAt by remember { mutableLongStateOf(0L) }
+    var dragStartedAt by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(settled, dragging, reduceMotion) {
         if (!dragging) {
@@ -202,13 +204,15 @@ private fun SlidingNavItems(
             else center.animateTo(settled.toFloat(), spring(dampingRatio = .85f, stiffness = 438.65f))
         }
     }
-    LaunchedEffect(pressed, reduceMotion) {
+    // Lifting on DOWN flashes the old selection while the user taps a different tab.
+    // Only a horizontal drag that exceeds touch slop should lift the indicator.
+    LaunchedEffect(dragging, reduceMotion) {
         if (reduceMotion) lift.snapTo(0f)
         else {
-            if (!pressed && pressedAt != 0L) {
-                delay((220L - (android.os.SystemClock.uptimeMillis() - pressedAt)).coerceAtLeast(0L))
+            if (!dragging && dragStartedAt != 0L) {
+                delay((220L - (android.os.SystemClock.uptimeMillis() - dragStartedAt)).coerceAtLeast(0L))
             }
-            lift.animateTo(if (pressed) 1f else 0f, spring(dampingRatio = 1f, stiffness = 631.65f))
+            lift.animateTo(if (dragging) 1f else 0f, spring(dampingRatio = 1f, stiffness = 631.65f))
         }
     }
 
@@ -219,8 +223,6 @@ private fun SlidingNavItems(
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slotWidth = size.width.toFloat() / entries.size
                     if (slotWidth <= 0f) return@awaitEachGesture
-                    pressedAt = android.os.SystemClock.uptimeMillis()
-                    pressed = true
                     var hovered = currentSelection
                     try {
                         while (true) {
@@ -244,7 +246,8 @@ private fun SlidingNavItems(
                             val dx = abs(change.position.x - down.position.x)
                             val dy = abs(change.position.y - down.position.y)
                             if (!dragging && dy > viewConfiguration.touchSlop && dy > dx) break
-                            if (dragging || (dx > viewConfiguration.touchSlop && dx >= dy)) {
+                            if (dragging || isBottomNavDragStart(dx, dy, viewConfiguration.touchSlop)) {
+                                if (!dragging) dragStartedAt = android.os.SystemClock.uptimeMillis()
                                 dragging = true
                                 change.consume()
                                 val slot = bottomNavSlot(change.position.x, slotWidth, entries.size, rtl)
@@ -258,7 +261,6 @@ private fun SlidingNavItems(
                         }
                     } finally {
                         dragging = false
-                        pressed = false
                     }
                 }
             },
