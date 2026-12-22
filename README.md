@@ -1,4 +1,11 @@
-# Tokifonts
+<div align="center">
+
+<h1>TokiFonts</h1>
+<h3>轻量级字体浏览与管理工具</h3>
+
+<h3><a href="https://github.com/ichiyotsu/TokiFonts/releases/latest">Apk ↗</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://ichiyotsu.github.io/tokipage/software/tokifonts/">Website ↗</a></h3>
+
+</div>
 
 Tokifonts 把字体文件收在 `Fonts/`，第一层目录是 `CO`、`BRD`、`CITY`。`Fonts/BRD/Readme.md` 的标题是 Brand-themed 品牌主题，`Fonts/CITY/Shanghai/Readme.md` 的标题是 City-themed 城市主题。文件主要是 `.ttf` 和 `.otf`，思源黑体可变字体是一个 zip。下载后用系统的字体安装功能安装，仓库里没有安装脚本。
 
