@@ -4,6 +4,7 @@ package com.ichiyotsu.tokifonts
 
 import android.graphics.Typeface as AndroidTypeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -78,7 +79,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -333,7 +336,26 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(44.dp)) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
-                    Row(Modifier.fillMaxHeight().padding(4.dp)) {
+                    Row(
+                        Modifier.fillMaxHeight().padding(4.dp)
+                            .testTag("library-view-selector")
+                            .pointerInput(vm, layoutDirection) {
+                                var drag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { drag = 0f },
+                                    onDragCancel = { drag = 0f },
+                                    onDragEnd = {
+                                        if (drag != 0f) {
+                                            val logicalDrag = if (layoutDirection == LayoutDirection.Ltr) drag else -drag
+                                            vm.libraryViewMode = if (logicalDrag > 0f) 1 else 0
+                                        }
+                                    },
+                                ) { change, delta ->
+                                    change.consume()
+                                    drag += delta
+                                }
+                            },
+                    ) {
                         listOf("列表视图", "网格视图").forEachIndexed { mode, label ->
                             val active = vm.libraryViewMode == mode
                             TokiLongPressLabel(label, Modifier.width(44.dp).fillMaxHeight(), below = true) {
