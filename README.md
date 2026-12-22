@@ -20,7 +20,7 @@
 
 ## 截图
 
-Android 正式版 0.1.14 的实际运行界面（Android 16 / API 36 模拟器，按 Pixel 10 屏幕规格 1080×2424、420 dpi 配置）。
+Android 正式版 0.1.14 的实际运行界面（Android 17 / API 37 模拟器，按 Pixel 10 屏幕规格 1080×2424、420 dpi 配置）。
 
 <p align="center"><img src="screenshots/0.1.14/library.png" width="31%" alt="字体库"> <img src="screenshots/0.1.14/search.png" width="31%" alt="字体搜索"> <img src="screenshots/0.1.14/detail.png" width="31%" alt="字体预览"></p>
 
