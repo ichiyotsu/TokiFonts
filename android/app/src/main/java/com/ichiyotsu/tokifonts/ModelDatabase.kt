@@ -401,6 +401,10 @@ val ModelDatabase: List<GalaxyModel> = listOf(
         "Galaxy Tab 系", "Galaxy Tab A11+ 5G",
         bFamily("SM-X236B"),
     ),
+    GalaxyModel(
+        "Galaxy Tab 系", "Galaxy Tab S11",
+        listOf(ModelVariant(ModelRegion.OTHER, listOf("SM-X730"), "Wi-Fi 版无地区后缀")),
+    ),
 )
 
 /** 代码 → 归属（机型 + 地区变体）：同一代码只应归属一台机型；地区共用是同机多变体指向同码，不算冲突。 */
