@@ -113,7 +113,7 @@ internal val InstallerTools = listOf(
         id = "rootmygalaxy-ultra",
         category = ToolCategory.RootTool,
         name = "RootMyGalaxyUltra",
-        summary = "Root-My-Galaxy-Next 的再分支（作者 xorpix），只面向 Galaxy S26 Ultra（代号 m3q）：临时 root，完整重启后失效。两条路线：SM-S948B 的 AZHL 固件走 M3Q/GhostLock 精确载荷（需要 Shizuku），其他 S26 Ultra 地区/运营商版本走 DirtyFrag 按内核家族自动匹配，不需要 Shizuku、没有固件白名单。后端有 KernelSU、KernelSU-Next、BakaSU、KowSU 四种口味，另带 SusFS 模块。它不是字体应用。",
+        summary = "Root-My-Galaxy-Next 的再分支（作者 xorpix），只面向 Galaxy S26 Ultra（代号 m3q）：临时 root，完整重启后失效。三条路线：SM-S948B 的 AZHL 固件走 M3Q/GhostLock 精确载荷（需要 Shizuku），BZL3 / BZL5 与 ZZLC 走新增 CVE-2026-99491 路线（需 Shizuku，上游 1Root-S26 已测），DirtyFrag 按内核家族自动匹配并降为备选。后端有 KernelSU、KernelSU-Next、BakaSU、KowSU、SukiSU Nova（新增，未真机确认）五种口味，另带 SusFS 2.4.0 模块。它不是字体应用。",
         downloadLabel = "打开 Releases",
         downloadUrl = "https://github.com/xorpix/Root-My-Galaxy-Ultra/releases",
         officialLabel = "GitHub 仓库",
@@ -608,24 +608,43 @@ val ToolModelSupport: Map<String, List<ToolModelEntry>> = mapOf(
         ToolModelEntry("Galaxy Tab S9 Ultra", listOf(ToolModelGroup("内核 5.15.189", "X916BXXS6EZG3", community = true), ToolModelGroup("仅 shell 链路，KernelSU .ko 加载不了", ""))),
     ),
     "root-my-s24" to listOf(
-        ToolModelEntry("Galaxy S24 Ultra（国行）", listOf(ToolModelGroup("OneUI9", "DZJ3"), ToolModelGroup("OneUI9", "EZIF EZJ1", community = true), ToolModelGroup("", "S9280ZCS6DZF2 S9280ZCS6DZH3 S9280ZCS6DZG1 S9280ZCS4CZA1 S9280ZCS4CZB2"))),
-        ToolModelEntry("Galaxy S24 Ultra（港版/台版）", listOf(ToolModelGroup("", "S9280ZHS6DZE2 S9280ZHS6DZH3 S9280ZHS4CZA1"))),
-        ToolModelEntry("Galaxy S24（国行）", listOf(ToolModelGroup("OneUI7", "BYH7"), ToolModelGroup("", "S9210ZCS6DZI1"))),
-        ToolModelEntry("Galaxy S24+（台版）", listOf(ToolModelGroup("", "S9260ZHS6DZG1"))),
+        ToolModelEntry(
+            "Galaxy S24 Ultra",
+            listOf(
+                ToolModelGroup("国行 · SM-S9280", "OneUI 9 · DZJ3 · DZK2（nightly，未单独实测） · DZF2 · DZH3 · DZG1 · CZA1 · CZB2"),
+                ToolModelGroup("国行 · SM-S9280", "OneUI 9 · EZIF · EZJ1", community = true),
+                ToolModelGroup("港版 · SM-S9280", "OneUI 9 · EZIF · EZJ1"),
+                ToolModelGroup("港版/台版 · SM-S9280", "DZE2 · DZH3 · CZA1"),
+                ToolModelGroup("欧版/全球版 · SM-S928B", "OneUI 9 · EZIF · EZJ1 · EZJB · EZJD · EZK1（未实测） · OneUI 8 · CZA1 · OneUI 7 · BYD9 · OneUI 6.1 · AXK5"),
+                ToolModelGroup("美版/加版 · SM-S928U1 / U / W", "OneUI 9 · EZK1（未实测）"),
+            ),
+        ),
+        ToolModelEntry(
+            "Galaxy S24",
+            listOf(
+                ToolModelGroup("国行 · SM-S9210", "OneUI 7 · BYH7 · DZI1"),
+                ToolModelGroup("国行 · SM-S9210", "DZK2（nightly，社区实测）", community = true),
+                ToolModelGroup("国际版 · SM-S921B", "OneUI 9 · DZIF"),
+                ToolModelGroup("亚太版 · SM-S921E", "OneUI 9 · DZIF", community = true),
+                ToolModelGroup("亚太版 · SM-S921E", "OneUI 9 · DZK1（GhostLock，nightly，未实测）"),
+            ),
+        ),
+        ToolModelEntry(
+            "Galaxy S24+",
+            listOf(
+                ToolModelGroup("国行 · SM-S9260", "GhostLock · DZI1（nightly，未实测）"),
+                ToolModelGroup("台版 · SM-S9260", "DZG1"),
+            ),
+        ),
         ToolModelEntry("Galaxy Z Flip6（韩版）", listOf(ToolModelGroup("", "F741NKSS4DZE1"))),
         ToolModelEntry("Galaxy Z Fold6（国行）", listOf(ToolModelGroup("", "共用 DZF2"), ToolModelGroup("", "SM-F9580", community = true))),
-        ToolModelEntry("Galaxy S24 Ultra（欧版）", listOf(ToolModelGroup("OneUI9", "EZIF EZJ1 EZJB EZJD"), ToolModelGroup("OneUI8", "CZA1"), ToolModelGroup("OneUI7", "BYD9"), ToolModelGroup("OneUI6.1", "AXK5"))),
-        ToolModelEntry("Galaxy S24 Ultra（港版/国行）", listOf(ToolModelGroup("OneUI9", "EZIF EZJ1"))),
-        ToolModelEntry("Galaxy S24（国际版）", listOf(ToolModelGroup("OneUI9", "DZIF"))),
-        ToolModelEntry("Galaxy S24（亚太版）", listOf(ToolModelGroup("OneUI9", "S921EXXU3DZIF", community = true))),
         ToolModelEntry("Galaxy Z Fold6（港版）", listOf(ToolModelGroup("", "F9560ZCS4DZH5"))),
-        ToolModelEntry("Galaxy Z Fold6（韩版）", listOf(ToolModelGroup("", "F956NKSU4EZIH"))),
+        ToolModelEntry("Galaxy Z Fold6（韩版）", listOf(ToolModelGroup("韩版 · SM-F956N", "EZIH · EZK1（GhostLock，nightly，未实测）"))),
         ToolModelEntry("Galaxy W25（国行）", listOf(ToolModelGroup("", "W9025ZCS4DZH5 W9025ZCS4DZG3"))),
         ToolModelEntry("Galaxy S25（国行）", listOf(ToolModelGroup("OneUI8.5", "CZG1"))),
         ToolModelEntry("Galaxy S25+（国行）", listOf(ToolModelGroup("OneUI8.5", "CZG1"))),
         ToolModelEntry("Galaxy S25 Ultra（国行）", listOf(ToolModelGroup("OneUI8.5", "CZG1"))),
         ToolModelEntry("心系天下 W23（国行）", listOf(ToolModelGroup("", "W9023ZCSAIZF1"))),
-        ToolModelEntry("Galaxy S24 FE（欧版）", listOf(ToolModelGroup("OneUI9", "EZIF"))),
     ),
     "samtimer" to listOf(
         ToolModelEntry("Galaxy S24 Ultra（欧版）", listOf(ToolModelGroup("OneUI9", "EZJ1 EZK1", community = true), ToolModelGroup("OneUI8", "SM-S928B EZIF"))),
@@ -639,9 +658,25 @@ val ToolModelSupport: Map<String, List<ToolModelEntry>> = mapOf(
         ToolModelEntry("SM-A376B", listOf(ToolModelGroup("内核 6.1.162-android14-11", "A376BXXS6BZJ1 A376BXXS7BZK1（未经实测验证）"), ToolModelGroup("内核 6.1.138-android14-11", "A376BXXU1AZB7（未经实测验证）"))),
         ToolModelEntry("SM-A556E", listOf(ToolModelGroup("内核 6.1.162-android14-11", "A556EXXUIEZJ1 A556EXXSJEZK2"))),
         ToolModelEntry("SM-A556B", listOf(ToolModelGroup("内核 6.1.162-android14-11", "A556BXXSJEZK2"))),
-        ToolModelEntry("SM-S721B", listOf(ToolModelGroup("内核 6.1.162-android14-11", "S721BXXUEEZIF S721BXXUFEZJ6"))),
-        ToolModelEntry("SM-S721W", listOf(ToolModelGroup("内核 6.1.162-android14-11", "S721WVLUEEZIF"))),
-        ToolModelEntry("SM-X210", listOf(ToolModelGroup("内核 6.1.128-android14-11-32532371-abX210XXSCEZEB", "X210XXSCEZEB（未经实测验证）"))),
+        ToolModelEntry(
+            "Galaxy S24 FE",
+            listOf(
+                ToolModelGroup("欧版/全球版 · SM-S721B", "内核 6.1.162-android14-11 · EZIF · EZJ6 · EZK1"),
+                ToolModelGroup("加版 · SM-S721W", "内核 6.1.162-android14-11 · EZIF"),
+            ),
+        ),
+        ToolModelEntry(
+            "Galaxy A56 5G",
+            listOf(
+                ToolModelGroup("欧版/全球版 · SM-A566B", "内核 6.6.127 · DZK1（未经实测验证）"),
+            ),
+        ),
+        ToolModelEntry(
+            "Galaxy S23",
+            listOf(
+                ToolModelGroup("欧版 · SM-S911B", "内核 5.15.197 · GZIF（未经实测验证）"),
+            ),
+        ),
         ToolModelEntry("SM-X236B", listOf(ToolModelGroup("内核 6.1.162-android14-11-abX236BXXU7CZK7", "X236BXXU7CZK7"), ToolModelGroup("内核 6.1.145-android14-11-abX236BXXS7BZI3", "X236BXXS7BZI3"))),
     ),
     // ghostsam：数据直接取自上游 snothin/GhostSam 的 SeriesTable.kt（2026-12-08 按
@@ -678,12 +713,31 @@ val ToolModelSupport: Map<String, List<ToolModelEntry>> = mapOf(
         ToolModelEntry("Galaxy S24 FE", listOf(ToolModelGroup("内核 6.1.157", "SM-S721B"))),
         ToolModelEntry("Galaxy Tab S9 SM-X710", listOf(ToolModelGroup("内核 5.15.189", "SM-X710"))),
         ToolModelEntry("Galaxy S24 Ultra China", listOf(ToolModelGroup("内核 6.1.145", "SM-S9280"))),
-        ToolModelEntry("Galaxy S25 Ultra", listOf(ToolModelGroup("内核 6.6.98", "SM-S938U1"))),
-        ToolModelEntry("Galaxy S25 Ultra (US)", listOf(ToolModelGroup("内核 6.6.127", "SM-S938U1"))),
+        ToolModelEntry(
+            "Galaxy S25 Ultra",
+            listOf(
+                ToolModelGroup("美版 · SM-S938U1", "内核 6.6.98 · 内核 6.6.127 · DDZJB · DZK6 · DZL3（2026-12-09/10 CVE-2026-98260，未真机确认）"),
+                ToolModelGroup("欧版/全球版 · SM-S938B", "内核 6.6.127 · DZL1（2026-12-09/10 CVE-2026-98260，未真机确认）"),
+                ToolModelGroup("港版 · SM-S9380", "内核 6.6.127 · DZL1（2026-12-09/10 CVE-2026-98260，未真机确认）"),
+            ),
+        ),
+        ToolModelEntry(
+            "Galaxy S25+",
+            listOf(
+                ToolModelGroup("欧版/全球版 · SM-S936B", "内核 6.6.127 · DZL1（2026-12-09/10 CVE-2026-98260，未真机确认）"),
+            ),
+        ),
     ),
     "rootmygalaxy-ultra" to listOf(
-        ToolModelEntry("Galaxy S26 Ultra", listOf(ToolModelGroup("OneUI9.5", "S948BXXU6ZZKN S948BXXU6ZZKU"), ToolModelGroup("GhostLock 精确匹配", "S948BXXS4AZHL"), ToolModelGroup("", "S948BXXS4BZIG S948BXXU5BZJA"))),
-        ToolModelEntry("Galaxy S26 Ultra（韩版）", listOf(ToolModelGroup("内核 6.12.69-android16-6", "S948NKSS6BZK1"), ToolModelGroup("内核 6.12.69-android16-6", "S948NKSS4BZIG", community = true))),
+        ToolModelEntry(
+            "Galaxy S26 Ultra",
+            listOf(
+                ToolModelGroup("欧版/全球版 · SM-S948B", "OneUI 9.5 · ZZKN · ZZKU · ZZLC · OneUI 9 · BZL3 · GhostLock 精确匹配 · AZHL · BZIG · BZJA"),
+                ToolModelGroup("美版 · SM-S948U", "OneUI 9.5 · ZZLC · OneUI 9 · BZL5"),
+                ToolModelGroup("韩版 · SM-S948N", "内核 6.12.69 · BZK1"),
+                ToolModelGroup("韩版 · SM-S948N", "内核 6.12.69 · BZIG", community = true),
+            ),
+        ),
         ToolModelEntry("Galaxy S26 Ultra（其他地区/运营商版本）", listOf(ToolModelGroup("内核 6.12（android16 GKI）", "SM-S948B SM-S948U SM-S948U1 SM-S948W SM-S948N SM-S9480 SC-53G SCG37"))),
     ),
     "dirtyfrag" to listOf(
@@ -698,6 +752,12 @@ val ToolModelSupport: Map<String, List<ToolModelEntry>> = mapOf(
         ToolModelEntry("Galaxy S25", listOf(ToolModelGroup("", "SM-S931B", community = true), ToolModelGroup("维护者在 v1.17 发布说明中确认（无构建号）", ""))),
         ToolModelEntry("Galaxy A34", listOf(ToolModelGroup("内核 6.6.92", "SM-A346M", community = true), ToolModelGroup("v1.16 发布说明提及，修复后成功未明示", ""))),
         ToolModelEntry("Galaxy A17 5G", listOf(ToolModelGroup("", "SM-S176V", community = true), ToolModelGroup("XDA 单条成功报告（无构建/内核信息）", ""))),
+        ToolModelEntry(
+            "Galaxy Tab S11",
+            listOf(
+                ToolModelGroup("国际版 · SM-X730", "Android 17 / 内核 6.6.127 · CZK3（维护者实测，上游 README 已删除该节）", community = true),
+            ),
+        ),
     ),
     "galaxycrash" to listOf(
         ToolModelEntry("Galaxy S26 Ultra", listOf(ToolModelGroup("内核 6.12.69-android16-6（作者实测）", "S948BXXU4BZI6"))),
@@ -750,6 +810,7 @@ val ModelCodeNames: Map<String, String> = mapOf(
     "SM-S176V" to "Galaxy A17 5G",
     "SM-X210" to "Galaxy Tab A9+",
     "SM-X236B" to "Galaxy Tab A11+ 5G",
+    "SM-X730" to "Galaxy Tab S11",
     "SM-S9010" to "Galaxy S22",
     "SM-S901B" to "Galaxy S22",
     "SM-S901E" to "Galaxy S22",
