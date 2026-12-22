@@ -110,6 +110,24 @@ class BottomNavGestureTest {
         rule.runOnIdle { assertEquals(0, vm.libraryViewMode) }
     }
 
+    @Test fun swipingTheLibraryViewSelectorSwitchesBothWays() {
+        val vm = FontsViewModel(RuntimeEnvironment.getApplication()).apply {
+            prepareForTest()
+            persistReduceMotion(true)
+            libraryViewMode = 0
+        }
+        rule.setContent { TokiTheme(dark = false, dynamic = false, reduceMotion = true) { TokiApp(vm) } }
+        val selector = rule.onNodeWithTag("library-view-selector", useUnmergedTree = true)
+        selector.performTouchInput {
+            swipe(Offset(width / 6f, center.y), Offset(width * 5f / 6f, center.y), durationMillis = 250)
+        }
+        rule.runOnIdle { assertEquals(1, vm.libraryViewMode) }
+        selector.performTouchInput {
+            swipe(Offset(width * 5f / 6f, center.y), Offset(width / 6f, center.y), durationMillis = 250)
+        }
+        rule.runOnIdle { assertEquals(0, vm.libraryViewMode) }
+    }
+
     @Test fun tapJitterAndVerticalMovementDoNotStartLiftButHorizontalDragDoes() {
         assertEquals(false, isBottomNavDragStart(0f, 0f, 8f))
         assertEquals(false, isBottomNavDragStart(8f, 0f, 8f))
