@@ -110,6 +110,13 @@ class BottomNavGestureTest {
         rule.runOnIdle { assertEquals(0, vm.libraryViewMode) }
     }
 
+    @Test fun tapJitterAndVerticalMovementDoNotStartLiftButHorizontalDragDoes() {
+        assertEquals(false, isBottomNavDragStart(0f, 0f, 8f))
+        assertEquals(false, isBottomNavDragStart(8f, 0f, 8f))
+        assertEquals(false, isBottomNavDragStart(9f, 11f, 8f))
+        assertEquals(true, isBottomNavDragStart(9f, 3f, 8f))
+    }
+
     @Test fun slotsStayCenteredAndClampInBothDirections() {
         assertEquals(0f, bottomNavSlot(32f, 64f, 3, false), .001f)
         assertEquals(1f, bottomNavSlot(96f, 64f, 3, false), .001f)
