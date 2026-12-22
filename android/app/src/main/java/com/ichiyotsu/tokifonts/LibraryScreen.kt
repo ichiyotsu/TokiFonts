@@ -306,7 +306,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Symbol("tune", size = 18.dp)
+                                Symbol("tune", size = LibraryToolbarIconSize)
                                 Text("筛选", style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -414,9 +414,13 @@ fun familyMetaLine(family: FontFamily, sectionName: String): String {
     return "${weights}个字重 · $provider"
 }
 
-/** Both glyphs have an 18dp square optical envelope and the same rounded 1.6dp strokes. */
+private val LibraryToolbarIconSize = 18.dp
+
+/** The filter's Tune vector occupies 18 of its 24 viewport units; match its visible bounds. */
+private val LibraryLayoutGlyphSize = LibraryToolbarIconSize * (18f / 24f)
+
 @Composable
-private fun LibraryLayoutIcon(grid: Boolean, color: Color) = Canvas(Modifier.size(18.dp)) {
+private fun LibraryLayoutIcon(grid: Boolean, color: Color) = Canvas(Modifier.size(LibraryLayoutGlyphSize)) {
     val stroke = 1.6.dp.toPx()
     val inset = stroke / 2
     if (grid) {
