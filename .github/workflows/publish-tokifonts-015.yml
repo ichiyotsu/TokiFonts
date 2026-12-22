@@ -20,9 +20,6 @@ jobs:
         with:
           ref: 51475be7d515120a4ccedc0ded6dd7034078ce92
           fetch-depth: 5
-          sparse-checkout: |
-            android
-            Fonts/Originals
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
