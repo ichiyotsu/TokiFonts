@@ -1,5 +1,6 @@
 package com.ichiyotsu.tokifonts
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +10,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -155,9 +157,17 @@ object AppUpdate {
         }
 }
 
-/** 更新包下载 + 安装（照 TokiMusic 的 UpdateInstaller）：下载到 cacheDir/update/，
+/** 更新包下载 + 安装（照 TokiMusic 的 UpdateInstaller）：下载到 cacheDir/updates/，
  * FileProvider 授临时读权限后调起系统安装器。 */
 object UpdateInstaller {
+    // Must match res/xml/file_paths.xml. The previous singular "update" directory
+    // was outside the FileProvider root, so URI creation failed after downloading.
+    internal const val CACHE_DIRECTORY = "updates"
+
+    internal fun cachedApkFile(context: Context, version: String): File {
+        require(version.matches(Regex("[0-9]+(\\.[0-9]+)+(-[A-Za-z0-9.]+)?"))) { "Invalid update version" }
+        return File(File(context.cacheDir, CACHE_DIRECTORY), "TokiFonts-$version.apk")
+    }
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -190,18 +200,22 @@ object UpdateInstaller {
         sha256: String = "",
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): File? = withContext(Dispatchers.IO) {
+        var partial: File? = null
         try {
             val req = Request.Builder().url(url).header("User-Agent", "TokiFonts-Android").build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
                 val body = resp.body ?: return@withContext null
-                val dir = File(context.cacheDir, "update").apply { mkdirs() }
-                val file = File(dir, "TokiFonts-$version.apk")
+                val file = cachedApkFile(context, version)
+                val dir = checkNotNull(file.parentFile)
+                check(dir.isDirectory || dir.mkdirs()) { "Cannot create update cache" }
+                val staging = File(dir, "${file.name}.part")
+                partial = staging
                 val total = body.contentLength()
                 val digest = if (sha256.isNotBlank()) MessageDigest.getInstance("SHA-256") else null
                 var done = 0L
                 body.byteStream().use { input ->
-                    file.outputStream().use { output ->
+                    staging.outputStream().use { output ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
                             val n = input.read(buf)
@@ -213,27 +227,47 @@ object UpdateInstaller {
                         }
                     }
                 }
+                if (done <= 0L || (total >= 0L && done != total)) return@withContext null
                 if (digest != null) {
                     val actual = digest.digest().joinToString("") { "%02x".format(it) }
                     if (actual != sha256) {
-                        file.delete()
                         return@withContext null
                     }
                 }
+                if (file.exists() && !file.delete()) return@withContext null
+                if (!staging.renameTo(file)) return@withContext null
                 file
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
+        } finally {
+            partial?.delete()
         }
     }
 
-    /** 调起系统安装器安装已下载的 APK（authority 用本 App 既有的 `.files`）。 */
-    fun installApk(context: Context, apk: File) {
+    /** Build the system installer intent with FileProvider temporary read access. */
+    internal fun installerIntent(context: Context, apk: File): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
+        return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+    }
+
+    /** Return false rather than crashing or losing the downloaded package. */
+    fun installApk(context: Context, apk: File): Boolean {
+        if (!apk.isFile || apk.length() <= 0L || !canInstallPackages(context)) return false
+        return try {
+            context.startActivity(installerIntent(context, apk))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 }

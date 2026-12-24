@@ -1,6 +1,7 @@
 package com.ichiyotsu.tokifonts
 
 import android.widget.Toast
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +38,7 @@ import kotlinx.coroutines.launch
  * 不自动下载——当前版本 → 新版本、更新说明全文（限高 280dp 可滚动，不截断）、
  * 安装包大小、「立即更新」/「稍后再说」。点「立即更新」后先确认「安装未知
  * 应用」权限（没有就跳系统设置页 + Toast，不下载），再流式下载：按钮区换成
- * 真实字节进度（占位高与按钮同为 56dp，弹窗不跳高），下完关弹窗并调起系统
- * 安装器。下载状态由 UpdatePrompt 自己持有（与 TokiMusic 同构），ViewModel
+ * 真实字节进度（占位高与按钮同为 56dp，弹窗不跳高），下完调起系统安装器，启动成功才关闭弹窗；失败可重试。下载状态由 UpdatePrompt 自己持有（与 TokiMusic 同构），ViewModel
  * 只负责检查与 offer 的有无。弹窗宽度按本 App 面板规则：内容居中限宽 640dp。
  */
 
@@ -61,11 +61,19 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var downloading by remember { mutableStateOf(false) }
-    var downloadError by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var downloadedApk by remember(release.version) { mutableStateOf<File?>(null) }
+    fun launchInstaller(apk: File) {
+        if (UpdateInstaller.installApk(context, apk)) {
+            onDismiss()
+        } else {
+            errorMessage = "无法打开系统安装器，已保留安装包，请重试"
+        }
+    }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(-1L) }
     val sheetState = rememberModalBottomSheetState()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = { if (!downloading) onDismiss() }, sheetState = sheetState) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp)
@@ -96,9 +104,9 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (downloadError) {
+                errorMessage?.let { message ->
                     Text(
-                        "下载失败，请稍后重试",
+                        message,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -130,7 +138,7 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
                             onClick = {
                                 val apkUrl = release.apkUrl
                                 if (apkUrl.isNullOrEmpty()) {
-                                    downloadError = true
+                                    errorMessage = "下载失败，请稍后重试"
                                     return@Button
                                 }
                                 if (!UpdateInstaller.canInstallPackages(context)) {
@@ -138,8 +146,14 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
                                     Toast.makeText(context, "请允许安装未知应用，回来后点「立即更新」", Toast.LENGTH_LONG).show()
                                     return@Button
                                 }
+                                downloadedApk?.takeIf { it.isFile && it.length() > 0L }?.let {
+                                    errorMessage = null
+                                    launchInstaller(it)
+                                    return@Button
+                                }
+                                downloadedApk = null
                                 downloading = true
-                                downloadError = false
+                                errorMessage = null
                                 downloadedBytes = 0L
                                 totalBytes = -1L
                                 scope.launch {
@@ -149,19 +163,19 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
                                     }
                                     downloading = false
                                     if (apk != null) {
-                                        onDismiss()
-                                        UpdateInstaller.installApk(context, apk)
+                                        downloadedApk = apk
+                                        launchInstaller(apk)
                                     } else {
-                                        downloadError = true
+                                        errorMessage = "下载失败，请稍后重试"
                                     }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                         ) {
-                            Text("立即更新", style = MaterialTheme.typography.titleMedium)
+                            Text(if (downloadedApk != null) "安装更新" else "立即更新", style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    TextButton(onClick = onDismiss, enabled = !downloading, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                         Text("稍后再说")
                     }
                 }

@@ -4,6 +4,8 @@ name: Android Release Build
 on:
   workflow_dispatch:
   push:
+    branches:
+      - 'fix/update-installer-0.1.15'
     tags:
       - 'v*'
       - 'pro-v*'
@@ -52,6 +54,12 @@ jobs:
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android | grep -E "SHA256"
           keytool -list -v -keystore "$HOME/.config/.android/debug.keystore" -storepass android | grep -E "SHA256"
 
+
+      - name: Verify update installer regressions
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --tests '*UpdateInstallHandoffTest' --tests '*UpdateMechanismTest' --tests '*AppUpdateTrackTest' --no-daemon
 
       - name: Build release APK
         working-directory: android
@@ -139,12 +147,28 @@ jobs:
           ls -lh "$ASSET"
 
 
+      - name: Verify Main signer against 0.1.14
+        if: steps.track.outputs.app_name == 'TokiFonts'
+        run: |
+          curl --fail --location --silent --show-error --retry 2 --output previous.apk https://github.com/ichiyotsu/TokiFonts/releases/download/v0.1.14/TokiFonts-0.1.14.apk
+          APK_SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          old=$("$APK_SIGNER" verify --print-certs previous.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          new=$("$APK_SIGNER" verify --print-certs "${{ steps.track.outputs.asset }}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test -n "$old" && test "$old" = "$new"
+          echo "Signer matches previous version: $new"
+          rm previous.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.track.outputs.app_name }}-${{ steps.track.outputs.version }}
           path: ${{ steps.track.outputs.asset }}
 
+
+      - name: Full unit test regression (candidate)
+        if: github.ref_name == 'fix/update-installer-0.1.15'
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Attach APK to release (Main track)
         if: startsWith(github.ref, 'refs/tags/v')
