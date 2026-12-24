@@ -43,7 +43,7 @@ class UnifiedFormatTest {
         val entry = ToolModelSupport.getValue("root-my-s24").first { it.heading == "Galaxy S24 Ultra（国行）" }
         assertEquals(
             listOf(
-                ModelFirmwareLine("OneUI 9", listOf("DZJ3", "EZIF-CE*", "EZJ1-CE*")),
+                ModelFirmwareLine("OneUI 9", listOf("DZJ3", "DZK2（nightly，未单独实测）", "EZIF-CE*", "EZJ1-CE*")),
                 ModelFirmwareLine(null, listOf("DZF2", "DZH3", "DZG1", "CZA1", "CZB2")),
             ),
             modelFirmwareLines(entry),
@@ -68,11 +68,31 @@ class UnifiedFormatTest {
 
     @Test fun databaseCompletesCodesMissingFromEntryData() {
         val rms = ToolModelSupport.getValue("root-my-s24")
-        // 条目自身只有短构建号、提取不到代码 → 机型库按名+地区补全
+        // 新支持表显式代码；另用旧结构回归数据库按名+地区补全
         assertEquals("SM-S921B", resolveEntryCode(rms.first { it.heading == "Galaxy S24（国际版）" }))
         assertEquals("SM-S9280", resolveEntryCode(rms.first { it.heading == "Galaxy S24 Ultra（港版/国行）" }))
+        assertEquals("SM-S921B", resolveEntryCode(ToolModelEntry("Galaxy S24（国际版）", listOf(ToolModelGroup("OneUI9", "DZIF")))))
+        assertEquals("SM-S9280", resolveEntryCode(ToolModelEntry("Galaxy S24 Ultra（港版/国行）", listOf(ToolModelGroup("", "DZF2")))))
         // 系列条目（多代码）不硬定唯一代码
         assertNull(resolveEntryCode(ToolModelSupport.getValue("rootmygalaxy").first { it.heading == "Galaxy S25 series" }))
+    }
+
+    @Test fun explicitRegionRowsPreserveIdentityAndDoNotMixFirmware() {
+        // A shared device family may have multiple distinct regional records.
+        val rows = ToolModelSupport.getValue("root-my-s24")
+        val international = rows.single { it.heading == "Galaxy S24（国际版）" }
+        val apac = rows.single { it.heading == "Galaxy S24（亚太版）" }
+        assertEquals(listOf("SM-S921B"), entryModelCodes(international))
+        assertEquals(listOf("SM-S921E"), entryModelCodes(apac))
+        assertTrue(!entryHasCommunity(international))
+        assertTrue(entryHasCommunity(apac))
+        val hits = searchModelSupport(ToolModelSupport, InstallerTools, "SM-S921B")
+            .filter { it.toolId == "root-my-s24" }
+        assertEquals(listOf(international), hits.map { it.entry })
+        val shared = rows.single { it.heading == "Galaxy S24 Ultra（美版/加版）" }
+        assertEquals(3, entryModelCodes(shared).size)
+        assertNull(resolveEntryCode(shared))
+        assertTrue(modelFirmwareLines(shared).single().builds.single().contains("未实测"))
     }
 
     @Test fun everyRenderedLineUsesSpacedOneUi() {

@@ -110,7 +110,7 @@ class CommunitySupportTest {
         assertTrue(tokens.contains("OneUI9-EZIF-CE*"))
         assertTrue(tokens.contains("OneUI9-EZJ1-CE*"))
         assertEquals(
-            listOf("OneUI9-DZIF-CE*"),
+            listOf("OneUI9-DZIF-CE*", "OneUI9-DZK1（GhostLock，nightly，未实测）"),
             modelFitTokens(rms.first { it.heading == "Galaxy S24（亚太版）" }),
         )
         val fold6 = rms.first { it.heading == "Galaxy Z Fold6（国行）" }
