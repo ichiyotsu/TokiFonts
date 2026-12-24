@@ -164,6 +164,18 @@ class ModelSearchTest {
         assertEquals("DZJ3", shortBuildToken("DZJ3"))
     }
 
+    @Test fun twoCharacterRegionSuffixStaysDistinctFromOtherVariants() {
+        assertEquals("SM-S123U1", extractModelCode("SM-S123U1"))
+        assertEquals("SM-S123U1", extractModelCode("S123U1UES1ABCD"))
+        assertEquals("ABCD", shortBuildToken("S123U1UES1ABCD"))
+        val shared = ToolModelEntry("Example device", listOf(ToolModelGroup("OneUI9", "SM-S123U SM-S123U1 SM-S123W")))
+        assertEquals(listOf("SM-S123U", "SM-S123U1", "SM-S123W"), entryModelCodes(shared))
+        assertEquals(null, resolveEntryCode(shared))
+        assertEquals(listOf("OneUI9"), modelFitTokens(shared))
+        val regional = ToolModelEntry("Example device（美版）", listOf(ToolModelGroup("OneUI9", "ABCD")), listOf("SM-S123U1"))
+        assertEquals(listOf(regional.heading), modelSearchSuggestions(mapOf("tool-a" to listOf(regional)), "SM-S123U1").models)
+    }
+
     @Test fun groupingRegroupsHitsByModelWithToolFits() {
         val hits = listOf(
             ModelSearchHit("tool-a", "工具甲", ToolModelEntry("Galaxy S24 Ultra China",

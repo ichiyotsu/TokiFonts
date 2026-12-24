@@ -70,7 +70,7 @@ class UnifiedFormatTest {
         val rms = ToolModelSupport.getValue("root-my-s24")
         // 新支持表显式代码；另用旧结构回归数据库按名+地区补全
         assertEquals("SM-S921B", resolveEntryCode(rms.first { it.heading == "Galaxy S24（国际版）" }))
-        assertEquals("SM-S9280", resolveEntryCode(rms.first { it.heading == "Galaxy S24 Ultra（港版/国行）" }))
+        assertEquals("SM-S9280", resolveEntryCode(rms.first { it.heading == "Galaxy S24 Ultra（港版/台版）" }))
         assertEquals("SM-S921B", resolveEntryCode(ToolModelEntry("Galaxy S24（国际版）", listOf(ToolModelGroup("OneUI9", "DZIF")))))
         assertEquals("SM-S9280", resolveEntryCode(ToolModelEntry("Galaxy S24 Ultra（港版/国行）", listOf(ToolModelGroup("", "DZF2")))))
         // 系列条目（多代码）不硬定唯一代码

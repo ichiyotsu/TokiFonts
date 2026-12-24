@@ -898,8 +898,10 @@ fun modelSearchSuggestions(support: Map<String, List<ToolModelEntry>>, query: St
     val q = query.trim()
     if (q.isEmpty()) return ModelSearchSuggestions(emptyList(), emptyList(), emptyList())
     val entries = support.values.flatten()
-    val models = entries.map { it.heading }
-        .filter { it.contains(q, ignoreCase = true) || modelCodeMatches(it, q) }
+    val models = entries.filter { entry ->
+        entry.heading.contains(q, ignoreCase = true) || modelCodeMatches(entry.heading, q) ||
+            entry.modelCodes.any { modelCodeMatches(it, q) }
+    }.map { it.heading }
         .distinct()
     val versions = entries.flatMap { it.groups }.map { it.label }
         .filter { it.isNotBlank() && it.contains(q, ignoreCase = true) }
@@ -942,7 +944,7 @@ fun searchModelSupport(
 }
 
 /** 裸型号代码的形状：SM- 代码，或日版运营商代码（SC-xx / SCGxx，只用于定身份，不给地区标签）。 */
-private val BareModelCodeRegex = Regex("^(SM-[A-Z]\\d{3}[A-Z0-9]?|SC-\\d{2}[A-Z]|SCG\\d{2})$")
+private val BareModelCodeRegex = Regex("^(SM-[A-Z]\\d{3}(?:U1|[A-Z0-9])?|SC-\\d{2}[A-Z]|SCG\\d{2})$")
 
 /** PDA 构建号第 5 位可能出现的地区字符（数字 0 与已确认的地区字母）；X 等 CSC 字母不在内。 */
 private const val RegionSuffixChars = "UNBEWQCSZ"
@@ -959,6 +961,10 @@ fun extractModelCode(token: String): String? {
     if (BareModelCodeRegex.matches(t)) return t
     val alnum = t.takeWhile { it.isLetterOrDigit() }
     if (alnum.length < 11) return null
+    // U1 is a two-character region suffix, not a U model with a digit in its CSC.
+    if (alnum.length >= 12 && Regex("^[A-Z]\\d{3}U1[A-Z]").containsMatchIn(alnum)) {
+        return "SM-" + alnum.take(6)
+    }
     val m = Regex("^([A-Z])(\\d{3})([A-Z0-9])?").find(alnum) ?: return null
     val fifth = m.groupValues[3]
     return when {
