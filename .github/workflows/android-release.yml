@@ -152,10 +152,17 @@ jobs:
         run: |
           curl --fail --location --silent --show-error --retry 2 --output previous.apk https://github.com/ichiyotsu/TokiFonts/releases/download/v0.1.14/TokiFonts-0.1.14.apk
           APK_SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
-          old=$("$APK_SIGNER" verify --print-certs previous.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          new=$("$APK_SIGNER" verify --print-certs "${{ steps.track.outputs.asset }}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          test -n "$old" && test "$old" = "$new"
+          set -euo pipefail
+          "$APK_SIGNER" verify --verbose --print-certs previous.apk > previous-certs.txt
+          "$APK_SIGNER" verify --verbose --print-certs "${{ steps.track.outputs.asset }}" > candidate-certs.txt
+          cat previous-certs.txt candidate-certs.txt
+          old=$(sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([a-fA-F0-9]{64})[[:space:]]*$/\1/p' previous-certs.txt | sort -u)
+          new=$(sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([a-fA-F0-9]{64})[[:space:]]*$/\1/p' candidate-certs.txt | sort -u)
+          test -n "$old"
+          test -n "$new"
+          test "$old" = "$new"
           echo "Signer matches previous version: $new"
+          sha256sum "${{ steps.track.outputs.asset }}"
           rm previous.apk
 
       - name: Upload APK artifact
