@@ -3,6 +3,10 @@ package com.ichiyotsu.tokifonts
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -22,6 +26,8 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
@@ -82,6 +88,15 @@ private val Pages = listOf(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TokiApp(vm: FontsViewModel, startTab: Int = -1) {
+    CompositionLocalProvider(LocalGlassVisualization provides vm.glassVisualization, LocalBackdropBlur provides vm.backdropBlur) {
+        TokiAppWithChrome(vm, startTab)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
+    val reduced = LocalReduceMotion.current
     LaunchedEffect(startTab) { if (startTab >= 0) vm.tab = startTab }
     val haze = remember { HazeState() }
     val glass = tokiChrome(haze, vm.backdropBlur)
@@ -101,7 +116,7 @@ fun TokiApp(vm: FontsViewModel, startTab: Int = -1) {
     var backProgress by remember { mutableFloatStateOf(0f) }
     PredictiveBackHandler(enabled = vm.openFamilyId != null || (vm.tab == 0 && (vm.librarySearchOpen || vm.libraryFiltersOpen)) || (vm.tab == 1 && vm.installSearchOpen && vm.installPage == "fonts") || (vm.tab == 1 && vm.installPage != "fonts") || (vm.tab == 2 && vm.settingsPage != "main")) { progress ->
         try {
-            progress.collect { event -> backProgress = event.progress }
+            progress.collect { event -> backProgress = if (reduced) 0f else event.progress }
             when {
                 vm.openFamilyId != null -> vm.openFamilyId = null
                 vm.tab == 0 && vm.librarySearchOpen -> vm.closeLibrarySearch()
@@ -178,7 +193,7 @@ private fun TokiAppContent(
     backProgress: Float,
     onHeaderHeight: (Dp) -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
+    val reduced = LocalReduceMotion.current
     // 遮罩的点击源：必须无条件 remember，不能放在条件分支里。
     val scrimInteraction = remember { MutableInteractionSource() }
     // 字体页左边栏已按用户要求整体删除（大分类切换进了字体页的筛选面板，
@@ -291,10 +306,14 @@ private fun TokiAppContent(
         AnimatedContent(
             targetState = pageKey,
             transitionSpec = {
-                (fadeIn(motion.defaultEffectsSpec()) +
-                    slideInHorizontally(motion.defaultSpatialSpec()) { it / 14 }) togetherWith
-                    (fadeOut(motion.defaultEffectsSpec()) +
-                        slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 14 })
+                if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                else {
+                    val ease = CubicBezierEasing(.2f, 0f, .8f, 1f)
+                    (fadeIn(tween(300, easing = ease)) +
+                        slideInHorizontally(tween(300, easing = ease)) { it / 14 }) togetherWith
+                        (fadeOut(tween(300, easing = ease)) +
+                            slideOutHorizontally(tween(300, easing = ease)) { -it / 14 })
+                }
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -395,7 +414,7 @@ private fun TokiAppContent(
         if (wide) {
             TokiNavRail(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, !frostedChrome, Modifier.align(Alignment.CenterStart))
         } else {
-            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = vm.reduceMotion)
+            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = reduced)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else nav + BottomBarHeight + 16.dp))
         // 更新提醒（TokiMusic 机制）：检查在 ViewModel，弹窗与下载状态归 UpdatePrompt。
@@ -416,6 +435,7 @@ private fun TokiAppContent(
                 start = if (wide) 96.dp + 16.dp else 16.dp,
                 top = statusBarTop + 4.dp,
                 bottom = 16.dp,
+                end = 16.dp,
             )
         // 左侧浮板（筛选面板）：落位、几何、玻璃背板如下
         //（TokiScrollChipBackdrop，顶栏标题胶囊同配方）。它必须画在这一层
@@ -437,13 +457,13 @@ private fun TokiAppContent(
         }
         AnimatedVisibility(
             visible = filtersPanelOpen,
-            enter = fadeIn(motion.defaultEffectsSpec()) +
-                slideInHorizontally(motion.defaultSpatialSpec()) { -it },
-            exit = fadeOut(motion.defaultEffectsSpec()) +
-                slideOutHorizontally(motion.defaultSpatialSpec()) { -it },
+            enter = if (reduced) EnterTransition.None else fadeIn(tween(200)) +
+                slideInHorizontally(tween(300, easing = CubicBezierEasing(.2f, 0f, .8f, 1f))) { -it },
+            exit = if (reduced) ExitTransition.None else fadeOut(tween(150)) +
+                slideOutHorizontally(tween(150)) { -it },
             modifier = panelModifier,
         ) {
-            Box(Modifier.width(300.dp).fillMaxHeight()) {
+            Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().fillMaxHeight()) {
                 TokiScrollChipBackdrop(
                     shape = RoundedCornerShape(28.dp),
                     backdropBlur = vm.backdropBlur,

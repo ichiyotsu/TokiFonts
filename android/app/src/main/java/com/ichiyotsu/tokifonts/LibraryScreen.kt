@@ -289,7 +289,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
                     Row(
-                        Modifier.padding(horizontal = 8.dp).fillMaxHeight(),
+                        Modifier.padding(horizontal = TokiSpacing.sm).fillMaxHeight(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (filtersActive) {
@@ -320,7 +320,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             Surface(
                 shape = pillShape,
                 color = Color.Transparent,
-                modifier = Modifier.padding(start = 10.dp).height(44.dp),
+                modifier = Modifier.padding(start = TokiSpacing.sm).height(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
@@ -372,7 +372,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                                         LibraryLayoutIcon(
                                             grid = mode == 1,
                                             color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            else MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }

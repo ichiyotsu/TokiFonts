@@ -6,11 +6,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -49,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,7 +83,7 @@ fun Modifier.pressScale(
     val pressed by interactionSource.collectIsPressedAsState()
     val s by animateFloatAsState(
         targetValue = if (pressed) scale else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = if (LocalReduceMotion.current) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pressScale",
     )
     return this.graphicsLayer {
@@ -144,7 +143,7 @@ fun ExpressiveBottomBar(
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(percent = 50)
-        val inset = if (solidStroke) TokiChromeStroke.width + TokiChromeStroke.barGap else 8.dp
+        val inset = TokiSpacing.sm
         // Three destinations, 56dp independent action, 8dp gap; honor split-screen width.
         val itemWidth = minOf(64.dp, (maxWidth - 64.dp - inset * 2) / entries.size).coerceAtLeast(1.dp)
         Row(
@@ -156,8 +155,7 @@ fun ExpressiveBottomBar(
                 else Modifier.animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
             ) {
                 Box(
-                    Modifier.matchParentSize().clip(shape).then(barGlass)
-                        .then(if (solidStroke) Modifier.border(TokiChromeStroke.width, MaterialTheme.colorScheme.primary, shape) else Modifier),
+                    Modifier.matchParentSize().tokiSolidChromeShadow(shape, solid = solidStroke).clip(shape).then(barGlass),
                 )
                 SlidingNavItems(entries, selected, itemWidth, onSelect, reduceMotion, Modifier.padding(inset))
             }
@@ -344,8 +342,7 @@ fun TokiNavRail(
  * tokiPillColor）：深色 #54545F / 浅色 #D9D6E2，按 [LocalDarkTheme] 取。
  */
 @Composable
-private fun tokiPillColor(): Color =
-    if (LocalDarkTheme.current) Color(0xFF54545F) else Color(0xFFD9D6E2)
+private fun tokiPillColor(): Color = MaterialTheme.colorScheme.primaryContainer
 
 /**
  * 导航项：固定 64dp × 56dp 的纯图标盒子，盒子本身就是 pill
@@ -389,7 +386,7 @@ private fun ExpressiveNavItem(
                 scaleX = scale
                 scaleY = scale
             }) {
-                Symbol(entry.icon, filled = true, size = 24.dp, tint = scheme.onSurface)
+                Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
             }
         }
     }
@@ -420,7 +417,7 @@ fun TokiSideActionButton(
     val tooltipState = rememberTooltipState()
     // 布局和命中都锁在 56dp 圆里。模糊和按压缩放不能画出这个圆，
     // 否则动画过程中会盖住旁边的胶囊。可见间距仍由外层 8dp 决定。
-    Box(modifier.requiredSize(56.dp).clipToBounds()) {
+    Box(modifier.requiredSize(56.dp).tokiSolidChromeShadow(CircleShape, solid = solidFill)) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
             tooltip = { PlainTooltip { Text(contentDescription) } },
@@ -433,7 +430,7 @@ fun TokiSideActionButton(
                 Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .then(if (solidFill) Modifier.background(MaterialTheme.colorScheme.primary) else glass)
+                    .then(glass)
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = ripple(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
@@ -459,7 +456,7 @@ fun TokiSideActionButton(
                     icon,
                     filled = true,
                     size = 24.dp,
-                    tint = if (solidFill) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

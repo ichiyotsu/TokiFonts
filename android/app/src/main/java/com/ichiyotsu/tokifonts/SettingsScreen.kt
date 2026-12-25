@@ -260,9 +260,7 @@ fun SettingsGeneralScreen(vm: FontsViewModel, padding: PaddingValues) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         ) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("主题", style = MaterialTheme.typography.bodyLarge)
-                val options = listOf("跟随系统", "浅色", "深色")
-                TokiToggleButtonGroup(options, vm.themeMode, vm::persistTheme)
+                SettingsChoiceDropdown("主题", listOf("跟随系统", "浅色", "深色"), vm.themeMode, vm::persistTheme)
             }
         }
         SettingsSwitchRow(
@@ -274,9 +272,55 @@ fun SettingsGeneralScreen(vm: FontsViewModel, padding: PaddingValues) {
         )
         SettingsNote(if (supportsDynamicColor) "用壁纸颜色生成界面配色" else "当前系统不支持动态取色")
         SettingsSwitchRow("减少动效", vm.reduceMotion, vm::persistReduceMotion, SettingsSegment.Single)
-        SettingsNote("动效方案切换为 standard 弹簧")
-        SettingsSwitchRow("玻璃模糊", vm.backdropBlur, vm::persistBackdropBlur, SettingsSegment.Single)
-        SettingsNote("关闭后底栏改为不透明表面，并加上略厚描边")
+        SettingsNote("减少位移、缩放与页面动画，同时遵循系统动画设置")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = settingsSegmentShape(SettingsSegment.Single),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(TokiSpacing.xl)) {
+                SettingsChoiceDropdown(
+                    "玻璃可视化",
+                    GlassVisualization.entries.map { "${it.percentage}%" },
+                    vm.glassVisualization.ordinal,
+                    { vm.persistGlassVisualization(GlassVisualization.entries[it]) },
+                )
+            }
+        }
+        SettingsNote("100% 为纯色，25%–75% 逐级降低遮罩强度与背景模糊")
+    }
+}
+
+/** Common setting choice row, right aligned value with a single anchor. */
+@Composable
+private fun SettingsChoiceDropdown(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Box {
+            Surface(
+                onClick = { expanded = true },
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(percent = 50),
+            ) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).padding(horizontal = TokiSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
+                ) {
+                    Text(options[selected.coerceIn(options.indices)], style = MaterialTheme.typography.labelLarge)
+                    Symbol("expand_more", size = 20.dp)
+                }
+            }
+            TokiDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEachIndexed { index, name ->
+                    TokiSelectableMenuItem(selected = selected == index, label = name) {
+                        expanded = false
+                        onSelect(index)
+                    }
+                }
+            }
+        }
     }
 }
 

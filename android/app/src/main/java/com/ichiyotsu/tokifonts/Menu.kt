@@ -2,7 +2,6 @@
 
 package com.ichiyotsu.tokifonts
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -18,25 +17,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpOffset
 import dev.chrisbanes.haze.HazeState
 
-/**
- * 下拉菜单的统一形状：形状阶梯 extraLarge 档（28dp 对称大圆角），
- * 全 App 的菜单定死这一档 —— material3 的默认菜单形状是 CornerExtraSmall
- * （4dp），视觉上近乎直角。
- *（对照 TokiStudio `ui/components/Common.kt` 的 TokiMenuShape，同一 commit 的 TokiUI 仓库。）
- */
-val TokiMenuShape: Shape = RoundedCornerShape(28.dp)
+/** Codesign native dropdown: separate window, clean rounded outline and no extra frame. */
+val TokiMenuShape: Shape = RoundedCornerShape(34.dp)
 
-/**
- * 全 App 统一的下拉菜单封装。圆角与容器处理都收在这里：
- * - 形状：[TokiMenuShape]（28dp），透过 DropdownMenu 的 shape 参数下发；
- * - 模糊：调用方传入 [hazeState] 时，菜单容器挂内容源玻璃（与顶栏标题、
- *   悬浮底栏同一套，见 Glass.kt），容器降到 35% 不透明度让模糊透出来；
- *   不传时是 86% 不透明度的半透明磨砂 + 一层细描边，菜单文字在任何背景上
- *   都有足够对比（模糊感让位于可读性）。
- * - 弹出/收起动效由 material3 组件内部管理，菜单项的按压涟漪走组件默认。
- */
+/** Popup retains native placement, dismissal, focus and keyboard behavior. */
 @Composable
 fun TokiDropdownMenu(
     expanded: Boolean,
@@ -48,10 +35,13 @@ fun TokiDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.clip(TokiMenuShape).then(if (hazeState != null) Modifier.tokiContentGlass(hazeState) else Modifier),
+        modifier = modifier,
+        offset = DpOffset(0.dp, 6.dp),
         shape = TokiMenuShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (hazeState != null) 0.35f else 0.86f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        // Native popup is a separate window: opaque semantic container gives a predictable
+        // accessible contrast instead of sampling or stacking glass from behind the popup.
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        border = null,
         content = content,
     )
 }
@@ -93,7 +83,7 @@ fun TokiSelectableMenuItem(
         },
         onClick = onClick,
         modifier = Modifier
-            .padding(horizontal = TokiSpacing.sm, vertical = 2.dp)
+            .padding(horizontal = TokiSpacing.sm, vertical = 1.5.dp)
             .then(if (selected) Modifier.clip(CircleShape).background(scheme.inverseSurface) else Modifier),
     )
 }

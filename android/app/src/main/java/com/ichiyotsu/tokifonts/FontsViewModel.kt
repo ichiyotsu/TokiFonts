@@ -57,7 +57,11 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     /** 种子色下标（语义 token 的 seeds 顺序）；点选种子即关动态取色，见 [setSeed]。 */
     var seedIndex by mutableIntStateOf(0)
     var reduceMotion by mutableStateOf(false)
-    var backdropBlur by mutableStateOf(true)
+    internal var glassVisualization by mutableStateOf(GlassVisualization.default)
+        private set
+    var backdropBlur: Boolean
+        get() = glassVisualization.samplesBlur
+        set(enabled) { glassVisualization = GlassVisualization.migrateLegacy(enabled) }
     var previewText by mutableStateOf(DEFAULT_PREVIEW)
     var previewOverrides by mutableStateOf<Map<String, String>>(emptyMap())
     /**
@@ -182,7 +186,7 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC, true)
         seedIndex = prefs.getInt(KEY_SEED, 0)
         reduceMotion = prefs.getBoolean(KEY_REDUCE_MOTION, false)
-        backdropBlur = prefs.getBoolean(KEY_BACKDROP_BLUR, true)
+        glassVisualization = GlassVisualization.fromPercentage(prefs.getInt(KEY_GLASS_VISUALIZATION, GlassVisualization.migrateLegacy(prefs.getBoolean(KEY_BACKDROP_BLUR, true)).percentage))
         previewText = prefs.getString(KEY_PREVIEW, DEFAULT_PREVIEW) ?: DEFAULT_PREVIEW
         previewOverrides = decodeOverrides(prefs.getString(KEY_PREVIEW_OVERRIDES, null))
         viewModelScope.launch {
@@ -324,8 +328,12 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     }
 
     fun persistBackdropBlur(enabled: Boolean) {
-        backdropBlur = enabled
-        prefs.edit().putBoolean(KEY_BACKDROP_BLUR, enabled).apply()
+        persistGlassVisualization(GlassVisualization.migrateLegacy(enabled))
+    }
+
+    internal fun persistGlassVisualization(value: GlassVisualization) {
+        glassVisualization = value
+        prefs.edit().putInt(KEY_GLASS_VISUALIZATION, value.percentage).putBoolean(KEY_BACKDROP_BLUR, value.samplesBlur).apply()
     }
 
     fun updatePreview(text: String) {
@@ -684,6 +692,7 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         private const val KEY_SEED = "seed"
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_BACKDROP_BLUR = "backdrop_blur"
+        private const val KEY_GLASS_VISUALIZATION = "glass_visualization"
         private const val KEY_PREVIEW = "preview"
         private const val KEY_PREVIEW_OVERRIDES = "preview_overrides"
         private fun decodeOverrides(raw: String?): Map<String, String> {

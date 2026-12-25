@@ -1,0 +1,42 @@
+name: Android Codesign candidate (no publication)
+on:
+  push:
+    branches:
+      - 'work/codesign-022-fonts'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Full unit and Compose screenshot regressions
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest --no-daemon
+      - name: Assemble non-distributable debug APK
+        working-directory: android
+        run: bash gradlew :app:assembleDebug --no-daemon
+      - name: Verify launcher label and original applicationId
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk > /tmp/fonts-badging
+          grep -E "^package: name='com\.ichiyotsu\.tokifonts' " /tmp/fonts-badging
+          grep -Fx "application-label:'TokiFonts'" /tmp/fonts-badging
+          ! grep -E "^application-label[^:]*:'tokifonts'$" /tmp/fonts-badging
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codesign-test-results
+          path: |
+            android/app/build/test-results/testDebugUnitTest/
+            android/app/build/shots/
+          if-no-files-found: ignore

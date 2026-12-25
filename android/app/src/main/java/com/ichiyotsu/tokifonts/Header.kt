@@ -104,6 +104,7 @@ fun OverlayTitleHeader(
                 Modifier
                     .weight(1f, fill = false)
                     .heightIn(min = 56.dp)
+                    .tokiSolidChromeShadow(titleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
                     .clip(titleShape),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -163,6 +164,7 @@ fun TokiCircleIconChip(
         Box(
             Modifier
                 .size(56.dp)
+                .tokiSolidChromeShadow(CircleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
@@ -179,7 +181,7 @@ fun TokiCircleIconChip(
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
-            Symbol(icon, filled = true, size = 24.dp, tint = content)
+            Symbol(icon, filled = true, size = 24.dp, tint = if (enabled) content else content.copy(alpha = .38f))
         }
     }
 }
@@ -207,6 +209,7 @@ fun TokiHeaderAvatarButton(
         Box(
             Modifier
                 .size(48.dp)
+                .tokiSolidChromeShadow(CircleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
@@ -223,7 +226,7 @@ fun TokiHeaderAvatarButton(
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
             )
-            Symbol(icon, filled = true, size = 24.dp, tint = content)
+            Symbol(icon, filled = true, size = 24.dp, tint = if (enabled) content else content.copy(alpha = .38f))
         }
     }
 }

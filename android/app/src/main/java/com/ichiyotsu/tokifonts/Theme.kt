@@ -1,7 +1,13 @@
 package com.ichiyotsu.tokifonts
 
 import android.app.Activity
+import android.animation.ValueAnimator
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -15,6 +21,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.size
@@ -22,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -35,6 +46,24 @@ import androidx.core.view.WindowCompat
 
 /** 是否处于深色（玻璃配方等需要知道时读）。 */
 val LocalDarkTheme = staticCompositionLocalOf { false }
+internal val LocalReduceMotion = staticCompositionLocalOf { false }
+
+@Composable
+internal fun rememberSystemReduceMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    var reduced by remember(resolver) { mutableStateOf(!ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { reduced = !ValueAnimator.areAnimatorsEnabled() }
+        }
+        val registered = runCatching {
+            resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        }.isSuccess
+        reduced = !ValueAnimator.areAnimatorsEnabled()
+        onDispose { if (registered) resolver.unregisterContentObserver(observer) }
+    }
+    return reduced
+}
 
 /**
  * 卡片形状：全 App 定死一档 —— 形状阶梯的 extraLarge（28dp 对称大圆角矩形）。
@@ -113,6 +142,8 @@ fun TokiTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = resolveColorScheme(dark, dynamic, seedIndex)
+    val systemReduced = rememberSystemReduceMotion()
+    val reduced = reduceMotion || systemReduced
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -123,10 +154,10 @@ fun TokiTheme(
             }
         }
     }
-    CompositionLocalProvider(LocalDarkTheme provides dark) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalReduceMotion provides reduced, LocalContentColor provides scheme.onBackground) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
-            motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
+            motionScheme = if (reduced) MotionScheme.standard() else MotionScheme.expressive(),
             shapes = Shapes(),
             typography = Typography().withTokiType(FontFamily.Default),
             content = content,
@@ -176,7 +207,7 @@ fun Symbol(
         return
     }
     // 回退：映射表里没有的名字才走 Material Symbols 字体字形（见 Icons.kt）。
-    val fill by animateFloatAsState(if (filled) 1f else 0f, label = "fill")
+    val fill by animateFloatAsState(if (filled) 1f else 0f, animationSpec = if (LocalReduceMotion.current) snap() else androidx.compose.animation.core.spring(), label = "fill")
     Text(
         name,
         modifier = modifier,
