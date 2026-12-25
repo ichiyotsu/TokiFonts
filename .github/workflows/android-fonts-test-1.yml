@@ -79,10 +79,17 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$ASSET" > "$RUNNER_TEMP/test-certs.txt"
           grep -Fx Verifies "$RUNNER_TEMP/test-certs.txt"
           grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/test-certs.txt"
-          signer() { sed -nE 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*([a-fA-F0-9]{64})[[:space:]]*$/\1/p' "$1" | tr '[:upper:]' '[:lower:]'; }
+          # SDK 37 labels certificates by signing scheme (V2 Signer) instead of Signer #1.
+          signer() { sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([a-fA-F0-9]{64})[[:space:]]*$/\1/p' "$1" | tr '[:upper:]' '[:lower:]' | sort -u; }
           old="$(signer "$RUNNER_TEMP/stable-certs.txt")"
           new="$(signer "$RUNNER_TEMP/test-certs.txt")"
-          [[ "$old" =~ ^[a-f0-9]{64}$ && "$new" = "$old" ]]
+          # Stable bytes were downloaded and pinned in preflight, and this is the
+          # public signer fingerprint verified by the official 0.1.15 release CI.
+          expected=52c3ba58e13b2b863e02af2440ae7adc534319e3be068678ce0a6a94df49aefe
+          if [[ "$old" != "$expected" || "$new" != "$old" ]]; then
+            printf 'Stable signer=%s, test signer=%s\n' "$old" "$new"
+            exit 1
+          fi
           echo "Original stable signer verified and reused: $new"
           "$tools/zipalign" -c -P 16 4 "$ASSET"
           "$tools/aapt" dump badging "$ASSET" > "$RUNNER_TEMP/test-badging.txt"
