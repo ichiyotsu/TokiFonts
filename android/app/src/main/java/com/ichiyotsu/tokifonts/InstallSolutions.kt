@@ -21,6 +21,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -1514,7 +1519,12 @@ fun autoConfigPrerequisites(matchedTools: List<InstallerTool>): List<Prerequisit
  */
 @Composable
 fun InstallToolModels(vm: FontsViewModel, id: String, padding: PaddingValues) {
-    LaunchedEffect(Unit) { vm.refreshModelDb() }
+    LaunchedEffect(id) {
+        vm.refreshModelDb()
+        vm.refreshCompatibilityCatalogue()
+    }
+    val catalogueRows = vm.compatibilityCatalogue.snapshot?.entries.orEmpty().filter { it.tool == id }
+    var showLegacy by remember(id) { mutableStateOf(false) }
     val tool = InstallerTools.firstOrNull { it.id == id }
     val entries = ToolModelSupport[id].orEmpty()
     LazyColumn(
@@ -1523,7 +1533,20 @@ fun InstallToolModels(vm: FontsViewModel, id: String, padding: PaddingValues) {
         contentPadding = padding.asPagePadding(),
         verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
     ) {
-        if (tool == null || entries.isEmpty()) {
+        if (tool != null) {
+            item { CatalogueVersionCard(vm) }
+            items(catalogueRows) { row -> CatalogueRowCard(row) }
+            if (catalogueRows.isNotEmpty() && entries.isNotEmpty()) {
+                item {
+                    TextButton(onClick = { showLegacy = !showLegacy }) {
+                        Text(if (showLegacy) "收起内置兼容记录" else "查看内置兼容记录")
+                    }
+                }
+            }
+        }
+        if (catalogueRows.isNotEmpty() && !showLegacy) {
+            // The online version only supplies display metadata. Keep bundled records accessible.
+        } else if (tool == null || entries.isEmpty()) {
             item {
                 Text("没有机型数据")
             }
