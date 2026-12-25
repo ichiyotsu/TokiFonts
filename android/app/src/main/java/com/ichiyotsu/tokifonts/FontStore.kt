@@ -24,7 +24,7 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 
 /**
  * 字体文件的存储层。成品一律落在公共下载目录的 TokiFonts 子文件夹
- * （MediaStore Downloads，RELATIVE_PATH = "Download/TokiFonts"）：
+ * （MediaStore Downloads，RELATIVE_PATH = "Download/TokiFontsTest"）：
  * 用户能在文件管理器里直接找到，应用卸载也不带走。
  * 下载/解压的中转文件只进 cacheDir 的暂存区，发布成功后即删。
  *
@@ -76,8 +76,8 @@ class FontStore(
     }
 
     /**
-     * 重建索引：查 Download/TokiFonts 下本应用的全部条目。
-     * RELATIVE_PATH 读回来带尾斜杠（"Download/TokiFonts/"），查询时两种写法都认。
+     * 重建索引：查 Download/TokiFontsTest 下本应用的全部条目。
+     * RELATIVE_PATH 读回来带尾斜杠（"Download/TokiFontsTest/"），查询时两种写法都认。
      * IS_PENDING 的条目（发布中途进程被杀留下的幽灵）跳过——下次发布同名文件时会先删掉它。
      * 同名多条时取最新的一条（DATE_MODIFIED 降序，先到先得）。
      */
@@ -117,10 +117,10 @@ class FontStore(
     }
 
     /**
-     * 扫整个公共 Download 目录（含子文件夹，如 Download/TokiFonts）下的字体文件
+     * 扫整个公共 Download 目录（含子文件夹，如 Download/TokiFontsTest）下的字体文件
      * （ttf / otf / ttc / woff / woff2），给「设备字体文件」页用。
      * 口径要说清：本应用没有任何存储权限，在分区存储下 MediaStore 只把本应用自己
-     * 发布的文件暴露给本应用——所以实际能列出的就是 Download/TokiFonts 里本应用
+     * 发布的文件暴露给本应用——所以实际能列出的就是 Download/TokiFontsTest 里本应用
      * 下载的字体（外加系统恰好放行的条目）；别人放进 Download 的字体文件看不到，
      * 这里不假装能扫到。查询本身按整个 Download 写，日后系统放行范围变大时自动跟上。
      */
@@ -305,7 +305,7 @@ class FontStore(
     }
 
     /**
-     * 把暂存文件发布到 Download/TokiFonts。同名条目先删再插，
+     * 把暂存文件发布到 Download/TokiFontsTest。同名条目先删再插，
      * 否则 MediaStore 会自动生成“xxx (1).ttf”副本，索引和文件名就对不上了。
      * IS_PENDING 写入：写完才摘掉 pending，写失败删掉这条幽灵记录。
      */
@@ -511,7 +511,7 @@ class FontStore(
 
     companion object {
         const val PREFS = "tokifonts"
-        val RELATIVE_PATH: String = "${Environment.DIRECTORY_DOWNLOADS}/TokiFonts"
+        val RELATIVE_PATH: String = "${Environment.DIRECTORY_DOWNLOADS}/TokiFontsTest"
         private const val TAG = "FontStore"
         /** 「设备字体文件」认的字体扩展名。 */
         val FONT_FILE_EXTS: Set<String> = setOf("ttf", "otf", "ttc", "woff", "woff2")
@@ -552,10 +552,10 @@ fun openLink(context: Context, url: String): Boolean {
 }
 
 /**
- * 在系统文件管理器里打开 Download/TokiFonts 文件夹——字体成品现在就放在那里，
+ * 在系统文件管理器里打开 Download/TokiFontsTest 文件夹——字体成品现在就放在那里，
  * 不再需要旧版“先导出一份到下载目录再打开”的绕行。
  * 路线（依次尝试，第一条成功即止）：
- * 1. DocumentsUI：ACTION_VIEW + primary:Download/TokiFonts 的 document URI + 目录 MIME，
+ * 1. DocumentsUI：ACTION_VIEW + primary:Download/TokiFontsTest 的 document URI + 目录 MIME，
  *    在系统文件应用里直接落到 TokiFonts 文件夹；
  * 2. 退一步打开 primary:Download（个别系统不认二级路径时）；
  * 3. 系统下载 UI：DownloadManager.ACTION_VIEW_DOWNLOADS（DocumentsUI 不可用时）；
@@ -567,7 +567,7 @@ fun openSystemDownloadsFolder(context: Context): Boolean {
         setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    if (runCatching { context.startActivity(docIntent("primary:Download/TokiFonts")) }.isSuccess) return true
+    if (runCatching { context.startActivity(docIntent("primary:Download/TokiFontsTest")) }.isSuccess) return true
     if (runCatching { context.startActivity(docIntent("primary:Download")) }.isSuccess) return true
     val downloadsIntent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

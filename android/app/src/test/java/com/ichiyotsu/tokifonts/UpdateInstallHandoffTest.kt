@@ -35,6 +35,17 @@ class UpdateInstallHandoffTest {
         }
     }
 
+    @Test fun testLaneCachedDownloadUsesIndependentNameAndProvider() {
+        val context = RuntimeEnvironment.getApplication()
+        val apk = UpdateInstaller.cachedApkFile(context, "Test.1")
+        checkNotNull(apk.parentFile).mkdirs()
+        apk.writeBytes(byteArrayOf(1, 2, 3, 4))
+        try {
+            assertEquals("TokiFontsTest.1.apk", apk.name)
+            assertEquals("${context.packageName}.files", UpdateInstaller.installerIntent(context, apk).data?.authority)
+        } finally { apk.delete() }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsVersionPathTraversal() {
         UpdateInstaller.cachedApkFile(RuntimeEnvironment.getApplication(), "../outside")

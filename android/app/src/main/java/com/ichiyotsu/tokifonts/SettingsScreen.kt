@@ -236,7 +236,7 @@ fun SettingsAboutScreen(vm: FontsViewModel, padding: PaddingValues) {
             }
         }
         Section(title = "关于") {
-            Text("TokiFonts", style = MaterialTheme.typography.headlineMedium)
+            Text("TokiFontsTest", style = MaterialTheme.typography.headlineMedium)
             Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Text("versionCode ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -357,7 +357,7 @@ fun SettingsStorageScreen(vm: FontsViewModel, padding: PaddingValues) {
             SettingsActionRow("清除预览缓存", SettingsSegment.Middle) { vm.clearPreviewCache() }
             SettingsActionRow("清除下载", SettingsSegment.Last, enabled = downloaded > 0 || vm.cacheBytes > 0) { confirmClear = true }
         }
-        SettingsNote("正式下载保存在 Download/TokiFonts。默认预览可离线查看，自定义预览的字体只保存在应用缓存。")
+        SettingsNote("正式下载保存在 Download/TokiFontsTest。默认预览可离线查看，自定义预览的字体只保存在应用缓存。")
         BulkDownloadEntry(vm)
         vm.bulk?.let { bulk ->
             BulkProgressCard(bulk, onCancel = vm::cancelBulkDownload)

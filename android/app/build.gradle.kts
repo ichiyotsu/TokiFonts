@@ -9,17 +9,17 @@ android {
     compileSdk = 37
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "com.ichiyotsu.tokifonts"
+        applicationId = "com.ichiyotsu.tokifonts.test"
         // TokiUI android.md：目标 Android 16 及以上（minSdk 36）。
         minSdk = 36
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.1.15"
+        versionCode = 1
+        versionName = "Test.1"
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = null // Test release is signed only after the original key is restored in CI
         }
     }
     buildFeatures { compose = true; buildConfig = true }

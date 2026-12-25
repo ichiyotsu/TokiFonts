@@ -624,12 +624,12 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
 
     /**
      * 详情页下载面板里已完成字重的「打开位置」：字体成品就在公共下载目录的
-     * TokiFonts 文件夹里，直接打开那个文件夹（[openSystemDownloadsFolder]），
+     * TokiFontsTest 文件夹里，直接打开那个文件夹（[openSystemDownloadsFolder]），
      * 不再需要旧版“先导出一份再打开”的绕行。
      */
     fun openInFileManager(face: FontFace) {
         if (!openSystemDownloadsFolder(getApplication())) {
-            flash("无法打开文件管理器，字体在下载目录的 TokiFonts 文件夹：${store.displayName(face)}")
+            flash("无法打开文件管理器，字体在下载目录的 TokiFontsTest 文件夹：${store.displayName(face)}")
         }
     }
 

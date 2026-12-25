@@ -72,7 +72,12 @@ fun compareVersions(current: String, latest: String): Int {
  * 测试版本判定（照 TokiMusic，纯函数）：x.x.x-betax / x.x.x-alphax 视为测试版；
  * 无后缀的正式版为 false。测试版仍走正常更新通道，只是弹窗文案改「发现测试版本」。
  */
+private val numberedTestVersion = Regex("Test\\.([1-9][0-9]*)")
+internal fun testVersionNumber(version: String): Int? =
+    numberedTestVersion.matchEntire(version)?.groupValues?.get(1)?.toIntOrNull()
+
 fun isTestVersion(version: String): Boolean {
+    if (testVersionNumber(version) != null) return true
     val suffix = version.trim().removePrefix("v").substringAfter('-', "")
     return suffix.startsWith("beta") || suffix.startsWith("alpha")
 }
@@ -109,8 +114,51 @@ fun parseLatestRelease(json: JSONObject): LatestRelease? {
     return LatestRelease(version, notes, apkUrl ?: anyApkUrl, apkSizeBytes, sha256)
 }
 
+/**
+ * Independent Test lane: explicitly published Test prereleases only, with exactly the
+ * versioned TokiFontsTest asset. Never use a stable, Pro or fallback APK.
+ */
+internal fun parseTestRelease(json: JSONObject): LatestRelease? {
+    if (json.optBoolean("draft") || !json.optBoolean("prerelease")) return null
+    val tag = json.optString("tag_name")
+    if (!tag.startsWith("preview-")) return null
+    val version = tag.removePrefix("preview-")
+    if (testVersionNumber(version) == null) return null
+    val assets = json.optJSONArray("assets") ?: return null
+    val found = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+        .filter { it.optString("name") == "TokiFonts$version.apk" }
+        .singleOrNull() ?: return null
+    val url = found.optString("browser_download_url")
+    if (!url.startsWith("https://github.com/ichiyotsu/TokiFonts/releases/download/$tag/")) return null
+    val sha = found.optString("digest").removePrefix("sha256:").lowercase()
+    if (!sha.matches(Regex("[0-9a-f]{64}"))) return null
+    return LatestRelease(version, json.optString("body", ""), url, found.optLong("size", -1).takeIf { it > 0L }, sha)
+}
+
+internal fun selectReleaseForVersion(currentVersion: String, releases: JSONArray): LatestRelease? {
+    if (testVersionNumber(currentVersion) != null) {
+        return (0 until releases.length()).asSequence().mapNotNull { releases.optJSONObject(it) }
+            .mapNotNull(::parseTestRelease).maxByOrNull { testVersionNumber(it.version) ?: 0 }
+    }
+    for (i in 0 until releases.length()) {
+        val json = releases.optJSONObject(i) ?: continue
+        if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
+        if (!AppUpdate.isMainTrackTag(json.optString("tag_name"))) continue
+        return parseLatestRelease(json)
+    }
+    return null
+}
+
+internal fun isVersionUpdate(current: String, latest: String): Boolean {
+    val currentTest = testVersionNumber(current)
+    val latestTest = testVersionNumber(latest)
+    return if (currentTest != null || latestTest != null) {
+        currentTest != null && latestTest != null && latestTest > currentTest
+    } else compareVersions(current, latest) > 0
+}
+
 object AppUpdate {
-    private const val RELEASES_URL = "https://api.github.com/repos/ichiyotsu/Tokifonts/releases?per_page=20"
+    private const val RELEASES_URL = "https://api.github.com/repos/ichiyotsu/TokiFonts/releases?per_page=100"
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
@@ -136,16 +184,8 @@ object AppUpdate {
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext UpdateCheckResult.Failed
                     val releases = JSONArray(resp.body?.string() ?: return@withContext UpdateCheckResult.Failed)
-                    var release: LatestRelease? = null
-                    for (i in 0 until releases.length()) {
-                        val json = releases.optJSONObject(i) ?: continue
-                        if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
-                        if (!isMainTrackTag(json.optString("tag_name"))) continue
-                        release = parseLatestRelease(json)
-                        break
-                    }
-                    val latest = release ?: return@withContext UpdateCheckResult.Failed
-                    if (compareVersions(currentVersion, latest.version) > 0) {
+                    val latest = selectReleaseForVersion(currentVersion, releases) ?: return@withContext UpdateCheckResult.Failed
+                    if (isVersionUpdate(currentVersion, latest.version)) {
                         UpdateCheckResult.UpdateAvailable(latest)
                     } else {
                         UpdateCheckResult.UpToDate
@@ -165,8 +205,10 @@ object UpdateInstaller {
     internal const val CACHE_DIRECTORY = "updates"
 
     internal fun cachedApkFile(context: Context, version: String): File {
-        require(version.matches(Regex("[0-9]+(\\.[0-9]+)+(-[A-Za-z0-9.]+)?"))) { "Invalid update version" }
-        return File(File(context.cacheDir, CACHE_DIRECTORY), "TokiFonts-$version.apk")
+        val test = testVersionNumber(version) != null
+        require(test || version.matches(Regex("[0-9]+(\\.[0-9]+)+(-[A-Za-z0-9.]+)?"))) { "Invalid update version" }
+        val name = if (test) "TokiFonts$version.apk" else "TokiFonts-$version.apk"
+        return File(File(context.cacheDir, CACHE_DIRECTORY), name)
     }
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

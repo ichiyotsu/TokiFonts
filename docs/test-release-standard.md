@@ -1,0 +1,5 @@
+# TokiFontsTest — independent Android test lane
+
+The first Test release starts at Test.1 (tag preview-Test.1, code 1, applicationId com.ichiyotsu.tokifonts.test, label TokiFontsTest). Stable remains com.ichiyotsu.tokifonts; Test may be installed alongside it and writes downloaded font files to Download/TokiFontsTest. Test updates only accept published preview-Test.N prereleases and their exact matching TokiFontsTest.N.apk asset with a verified SHA-256 digest. Stable / Pro release feeds are not changed.
+
+This Test branch builds unsigned release code then signs inside CI using the existing TokiFonts original signing key. A public 0.1.15 APK SHA and signer comparison is required, with no fallback to a new or arbitrary key. The workflow refuses any unexpected prior Test tag or release and publishes only after full regression tests and manifest / label checks. The stable tag, signer and published asset are not modified. Future Test updates must retain the package ID and signer and increment the independent build code.
