@@ -204,6 +204,32 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         loadCachedModelDb()
     }
 
+    // ---- Read-only repository compatibility catalogue; never used by automatic matching. ----
+    internal var compatibilityCatalogue by mutableStateOf(CatalogueView())
+        private set
+    private var compatibilityRefreshJob: Job? = null
+    private var lastCompatibilityAttempt = -1L
+
+    fun refreshCompatibilityCatalogue(force: Boolean = false) {
+        if (compatibilityRefreshJob?.isActive == true) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && lastCompatibilityAttempt >= 0 &&
+            now - lastCompatibilityAttempt < CompatibilityCatalogue.TTL_MS) return
+        lastCompatibilityAttempt = now
+        val app = getApplication<Application>()
+        compatibilityRefreshJob = viewModelScope.launch {
+            val loaded = compatibilityCatalogue
+            compatibilityCatalogue = loaded.copy(refreshing = true)
+            val local = if (loaded.snapshot == null) {
+                withContext(Dispatchers.IO) { CompatibilityCatalogue.load(app) }
+            } else loaded
+            compatibilityCatalogue = local.copy(refreshing = true)
+            compatibilityCatalogue = withContext(Dispatchers.IO) {
+                CompatibilityCatalogue.refresh(app, local)
+            }
+        }
+    }
+
     // ---- 共享机型库联网更新（与 Pro 共建的一份库，见 ModelDb）----
 
     private fun modelDbCacheFile(): File =

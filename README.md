@@ -29,6 +29,11 @@ Android 正式版 0.1.14 的实际运行界面（Android 17 / API 37 模拟器�
 - Android 16 及以上。从 [Releases](https://github.com/ichiyotsu/TokiFonts/releases/latest) 下载 APK，通过系统安装器安装。
 - 选中字体查看预览与详细信息，下载的字体保存到 `Download/TokiFonts`。
 
+## 临时 Root 机型支持资料
+
+- [2026-12-25 全量设备支持列表](临时root设备支持列表-20261225.md)：按工具、机型、地区、系统/内核及固件整理，保留社区报告、未实测和不支持记录。资料仅为兼容性参考，不等同于真机验证或自动匹配成功；实际操作以对应官方工具明确支持为准。
+- [2026-12-18 历史核查版](临时Root设备支持列表-20261218.md)（保留历史记录）。
+
 ## 开发与许可
 
 Android 工程位于 `android/`，采用 Kotlin、Jetpack Compose 和 Material 3，使用 JDK 17 与 Android SDK 37。

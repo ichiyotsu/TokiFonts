@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'release/preview-Test.1'
+      - 'work/tokifonts-test1-combined'
 permissions:
   contents: read
 concurrency:
@@ -29,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/release/preview-Test.1
+          [[ "$GITHUB_REF" = refs/heads/release/preview-Test.1 || "$GITHUB_REF" = refs/heads/work/tokifonts-test1-combined ]]
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -es 'add | all(.[]; ([.tag_name, .name, (.assets[].name)] | join(" ") | test("test[.-]?[0-9]"; "i") | not))'
           gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" | jq -es 'add | all(.[]; (.name | test("test[.-]?[0-9]"; "i") | not))'
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.15" --jq .sha)" = 413e0d042403273f71e58ca22e6c78dc5fcb7610
@@ -40,6 +41,15 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/stable.apk" > "$RUNNER_TEMP/stable-certs.txt"
           grep -Fx Verifies "$RUNNER_TEMP/stable-certs.txt"
           grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/stable-certs.txt"
+      - name: Verify initial repository data is live before a release
+        if: github.ref == 'refs/heads/release/preview-Test.1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://raw.githubusercontent.com/ichiyotsu/TokiFonts/Main/android/app/src/main/assets/root-device-catalogue.json"
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/live-catalogue.json" "$url"
+          cmp "$RUNNER_TEMP/live-catalogue.json" android/app/src/main/assets/root-device-catalogue.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/root-device-catalogue.md?ref=Main" --jq .sha | grep -Eq '^[0-9a-f]{40}$'
       - name: Full unit and Compose screenshot regressions
         working-directory: android
         run: bash gradlew :app:testDebugUnitTest --no-daemon
@@ -91,6 +101,7 @@ jobs:
             TokiFontsTest.1.apk.sha256
           if-no-files-found: error
   publish:
+    if: github.ref == 'refs/heads/release/preview-Test.1'
     needs: verify_and_sign
     runs-on: ubuntu-latest
     permissions:
@@ -120,6 +131,7 @@ jobs:
           独立测试版，可与 TokiFonts 0.1.15 同时安装；不会覆盖正式版。
           - 从 TokiMusic 0.2.2 同步 Codesign：统一标题、底栏、筛选玻璃材质与 25/50/75/100% 可视化档位（默认 50%）。
           - 设置下拉选择、选中对比和圆角间距统一；减少动效遵循系统动画设置。
+          - 新增仓库机型兼容信息：九类工具的 165 条参考记录，联网校验、版本缓存、失败回退，保留原自动匹配逻辑。
           - 启动器名称 TokiFontsTest；独立包名、测试更新渠道和 Download/TokiFontsTest 目录。
           - 原签名保持一致，正式 0.1.15 不变。候选通过单元测试、Compose 截图回归和 APK 验签，真机设计体验待用户确认。
           NOTES

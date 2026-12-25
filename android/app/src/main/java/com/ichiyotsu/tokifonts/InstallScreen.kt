@@ -101,7 +101,10 @@ private fun ToolIcon(tool: InstallerTool) {
 
 @Composable
 fun InstallResourcesScreen(vm: FontsViewModel, padding: PaddingValues) {
-    LaunchedEffect(Unit) { vm.refreshModelDb() }
+    LaunchedEffect(Unit) {
+        vm.refreshModelDb()
+        vm.refreshCompatibilityCatalogue()
+    }
     val searching = vm.installSearchOpen
     LazyColumn(
         Modifier.fillMaxSize().contentEdgeFade(),
@@ -153,12 +156,24 @@ fun InstallResourcesScreen(vm: FontsViewModel, padding: PaddingValues) {
             item { InstallModelSearchBar(vm) }
             if (vm.installSearchQuery.isNotBlank()) {
                 item { InstallModelSearchSuggestions(vm) }
+                val references = vm.compatibilityCatalogue.snapshot?.entries.orEmpty()
+                    .filter { it.matches(vm.installSearchQuery) }
+                item { CatalogueVersionCard(vm) }
+                if (references.isNotEmpty()) {
+                    item {
+                        Text("仓库参考记录（${references.size}）", style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(references) { row -> CatalogueRowCard(row, showTool = true) }
+                    item {
+                        Text("内置兼容匹配", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 val hits = searchModelSupport(ToolModelSupport, InstallerTools, vm.installSearchQuery)
                 val modelGroups = groupModelHits(hits)
                 if (modelGroups.isEmpty()) {
                     item {
                         Text(
-                            "没有匹配的机型、版本或构建号",
+                            if (references.isEmpty()) "没有匹配的机型、版本或构建号" else "内置兼容记录未命中，仓库记录仅供查阅。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

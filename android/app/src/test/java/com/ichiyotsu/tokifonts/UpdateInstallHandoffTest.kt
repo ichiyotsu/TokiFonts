@@ -15,35 +15,30 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class UpdateInstallHandoffTest {
     @Test fun cachedDownloadIsReadableByInstaller() {
+        // FileProvider caches path strategies per authority. Stable/Test file assertions use the
+        // same Robolectric application context, so the path cache never points to a retired
+        // test method's temporary data directory.
         val context = RuntimeEnvironment.getApplication()
-        val apk = UpdateInstaller.cachedApkFile(context, "0.1.15")
         val bytes = byteArrayOf(1, 2, 3, 4)
-        checkNotNull(apk.parentFile).mkdirs()
-        apk.writeBytes(bytes)
-        try {
-            val intent = UpdateInstaller.installerIntent(context, apk)
-            val uri = checkNotNull(intent.data)
-            assertEquals("content", uri.scheme)
-            assertEquals("${context.packageName}.files", uri.authority)
-            assertEquals("/updates/TokiFonts-0.1.15.apk", uri.path)
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertEquals("application/vnd.android.package-archive", intent.type)
-            assertTrue((intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
-            assertArrayEquals(bytes, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
-        } finally {
-            apk.delete()
+        for ((version, expectedName) in listOf("0.1.15" to "TokiFonts-0.1.15.apk", "Test.1" to "TokiFontsTest.1.apk")) {
+            val apk = UpdateInstaller.cachedApkFile(context, version)
+            checkNotNull(apk.parentFile).mkdirs()
+            apk.writeBytes(bytes)
+            try {
+                val intent = UpdateInstaller.installerIntent(context, apk)
+                val uri = checkNotNull(intent.data)
+                assertEquals(expectedName, apk.name)
+                assertEquals("content", uri.scheme)
+                assertEquals("${context.packageName}.files", uri.authority)
+                assertEquals("/updates/$expectedName", uri.path)
+                assertEquals(Intent.ACTION_VIEW, intent.action)
+                assertEquals("application/vnd.android.package-archive", intent.type)
+                assertTrue((intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+                assertArrayEquals(bytes, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+            } finally {
+                apk.delete()
+            }
         }
-    }
-
-    @Test fun testLaneCachedDownloadUsesIndependentNameAndProvider() {
-        val context = RuntimeEnvironment.getApplication()
-        val apk = UpdateInstaller.cachedApkFile(context, "Test.1")
-        checkNotNull(apk.parentFile).mkdirs()
-        apk.writeBytes(byteArrayOf(1, 2, 3, 4))
-        try {
-            assertEquals("TokiFontsTest.1.apk", apk.name)
-            assertEquals("${context.packageName}.files", UpdateInstaller.installerIntent(context, apk).data?.authority)
-        } finally { apk.delete() }
     }
 
     @Test(expected = IllegalArgumentException::class)
