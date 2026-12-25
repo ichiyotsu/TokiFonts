@@ -45,7 +45,10 @@ android {
                     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                 }
                 val record = providers.gradleProperty("roborazziRecord").orNull
-                if (record != null) it.systemProperty("roborazzi.record", record)
+                if (record != null) {
+                    it.systemProperty("roborazzi.test.record", record)
+                    it.systemProperty("roborazzi.record", record)
+                }
             }
         }
     }

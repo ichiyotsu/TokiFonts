@@ -18,6 +18,7 @@ class IconMapTest {
             "folder_open", "grid_view", "language", "menu", "menu_book",
             "more_vert", "palette", "restart_alt", "search", "settings",
             "smartphone", "text_fields", "tune", "view_list",
+            "science", "storage", "info", "description",
         )
         names.forEach { name ->
             assertNotNull("缺少 Rounded 矢量映射: $name", RoundedIconByName[name])

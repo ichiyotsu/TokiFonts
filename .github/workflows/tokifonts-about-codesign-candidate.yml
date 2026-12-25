@@ -33,7 +33,10 @@ jobs:
           grep -Fx "application-label:'TokiFontsTest'" /tmp/fonts-badging
       - name: Collect screenshot record paths
         if: always()
-        run: find android -type f -name 'codesign-*.png' -print
+        run: |
+          set -euo pipefail
+          find android -type f -name 'codesign-*.png' -print
+          test "$(find android -type f -name 'codesign-*.png' | wc -l)" -eq 6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
