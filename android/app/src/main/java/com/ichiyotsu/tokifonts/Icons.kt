@@ -20,6 +20,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
@@ -58,6 +62,10 @@ val RoundedIconByName: Map<String, ImageVector> = mapOf(
     "restart_alt" to Icons.Rounded.RestartAlt,
     "search" to Icons.Rounded.Search,
     "settings" to Icons.Rounded.Settings,
+    "science" to Icons.Rounded.Science,
+    "storage" to Icons.Rounded.Storage,
+    "info" to Icons.Rounded.Info,
+    "description" to Icons.Rounded.Description,
     "smartphone" to Icons.Rounded.Smartphone,
     "text_fields" to Icons.Rounded.TextFields,
     "tune" to Icons.Rounded.Tune,

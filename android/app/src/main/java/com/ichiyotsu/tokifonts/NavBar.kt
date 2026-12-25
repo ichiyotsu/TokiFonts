@@ -342,7 +342,8 @@ fun TokiNavRail(
  * tokiPillColor）：深色 #54545F / 浅色 #D9D6E2，按 [LocalDarkTheme] 取。
  */
 @Composable
-private fun tokiPillColor(): Color = MaterialTheme.colorScheme.primaryContainer
+private fun tokiPillColor(): Color = if (LocalCustomAccent.current) MaterialTheme.colorScheme.primaryContainer
+    else if (LocalDarkTheme.current) Color(0xFF54545F) else Color(0xFFD9D6E2)
 
 /**
  * 导航项：固定 64dp × 56dp 的纯图标盒子，盒子本身就是 pill
@@ -386,7 +387,7 @@ private fun ExpressiveNavItem(
                 scaleX = scale
                 scaleY = scale
             }) {
-                Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
+                Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected && LocalCustomAccent.current) scheme.onPrimaryContainer else scheme.onSurface)
             }
         }
     }

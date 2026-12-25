@@ -159,12 +159,7 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
     val density = LocalDensity.current
     val searchListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val searchGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    var searchHeaderHeight by remember { mutableStateOf(0.dp) }
     val searchQuery = vm.librarySearchQuery
-    val suggestions = if (searching && searchQuery.isNotBlank()) {
-        val scoped = computeLibraryVisible(vm, catalog, applySearch = false).families
-        remember(scoped, searchQuery) { suggestFontFilenames(scoped, searchQuery) }
-    } else emptyList()
     LaunchedEffect(searching, searchQuery, vm.libraryViewMode) {
         if (searching) {
             if (vm.libraryViewMode == 1) searchGridState.scrollToItem(0) else searchListState.scrollToItem(0)
@@ -177,7 +172,7 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
             start = start,
             end = end,
             top = padding.calculateTopPadding() + TokiSpacing.sm +
-                (if (searching) searchHeaderHeight else vm.libraryToolbarHeight) + TokiSpacing.sm,
+                (if (searching) vm.librarySearchHeaderHeight else vm.libraryToolbarHeight) + TokiSpacing.sm,
             bottom = padding.calculateBottomPadding() + TokiSpacing.sm,
         )
         if (vm.libraryViewMode == 1) {
@@ -218,13 +213,7 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
                 }
             }
         }
-        if (searching) {
-            FontSearchPanel(
-                vm, suggestions,
-                Modifier.fillMaxWidth().padding(start = start, end = end, top = padding.calculateTopPadding() + TokiSpacing.sm)
-                    .onSizeChanged { searchHeaderHeight = with(density) { it.height.toDp() } },
-            )
-        }
+        // The search field is a sibling of the Haze source, rendered by the app shell.
         // 悬浮工具区不在这一页里画：它与筛选面板一样由 TokiApp 骨架渲染在内容根
         // 之外（见 LibraryFloatingToolbar），本页只通过 vm 状态与它共享数据
         //（计数走 computeLibraryVisible、高度走 vm.libraryToolbarHeight）。
@@ -234,6 +223,25 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
         // 采样内容之外，长在页里会被自我压制（面板最初就坏在这里）。
     }
 }
+/** Same exterior Haze source as the title/filter chrome; keeps search content in its original workflow. */
+@Composable
+internal fun LibrarySearchFloatingPanel(vm: FontsViewModel, padding: PaddingValues, modifier: Modifier = Modifier) {
+    val catalog = vm.catalog ?: return
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val query = vm.librarySearchQuery
+    val scoped = computeLibraryVisible(vm, catalog, applySearch = false).families
+    val suggestions = if (query.isNotBlank()) remember(scoped, query) { suggestFontFilenames(scoped, query) } else emptyList()
+    FontSearchPanel(
+        vm, suggestions,
+        modifier.fillMaxWidth().padding(
+            start = padding.calculateStartPadding(direction) + TokiSpacing.pageMargin,
+            end = padding.calculateEndPadding(direction) + TokiSpacing.pageMargin,
+            top = padding.calculateTopPadding() + TokiSpacing.sm,
+        ).onSizeChanged { vm.librarySearchHeaderHeight = with(density) { it.height.toDp() } },
+    )
+}
+
 /**
  * 字体页悬浮工具区（筛选胶囊 + 计数 + 视图切换 + 一键下载进度卡）：由 TokiApp
  * 骨架在内容根之外渲染（见 TokiApp 的调用点）——内容源采样（Sources）的消费方
@@ -284,7 +292,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                 onClick = { vm.libraryFiltersOpen = true },
                 shape = pillShape,
                 color = Color.Transparent,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(44.dp).tokiSolidChromeShadow(pillShape),
             ) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
@@ -320,7 +328,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             Surface(
                 shape = pillShape,
                 color = Color.Transparent,
-                modifier = Modifier.padding(start = TokiSpacing.sm).height(44.dp),
+                modifier = Modifier.padding(start = TokiSpacing.sm).height(44.dp).tokiSolidChromeShadow(pillShape),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
@@ -333,7 +341,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             }
             Spacer(Modifier.weight(1f))
             // Radius = outer 22dp minus the 4dp inset, for concentric edges in both glass modes.
-            Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(44.dp)) {
+            Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(44.dp).tokiSolidChromeShadow(pillShape)) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
                     Row(

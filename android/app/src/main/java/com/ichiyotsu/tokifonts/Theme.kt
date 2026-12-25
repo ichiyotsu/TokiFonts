@@ -47,6 +47,7 @@ import androidx.core.view.WindowCompat
 /** 是否处于深色（玻璃配方等需要知道时读）。 */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 internal val LocalReduceMotion = staticCompositionLocalOf { false }
+internal val LocalCustomAccent = staticCompositionLocalOf { false }
 
 @Composable
 internal fun rememberSystemReduceMotion(): Boolean {
@@ -136,12 +137,13 @@ private fun Typography.withTokiType(family: FontFamily): Typography {
 @Composable
 fun TokiTheme(
     dark: Boolean = isSystemInDarkTheme(),
-    dynamic: Boolean = true,
+    dynamic: Boolean = false,
     seedIndex: Int = 0,
     reduceMotion: Boolean = false,
+    accentArgb: Int? = null,
     content: @Composable () -> Unit,
 ) {
-    val scheme = resolveColorScheme(dark, dynamic, seedIndex)
+    val scheme = resolveColorScheme(dark, dynamic, seedIndex, accentArgb)
     val systemReduced = rememberSystemReduceMotion()
     val reduced = reduceMotion || systemReduced
     val view = LocalView.current
@@ -154,7 +156,7 @@ fun TokiTheme(
             }
         }
     }
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalReduceMotion provides reduced, LocalContentColor provides scheme.onBackground) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalReduceMotion provides reduced, LocalCustomAccent provides (dynamic || accentArgb != null || seedIndex != 0), LocalContentColor provides scheme.onBackground) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = if (reduced) MotionScheme.standard() else MotionScheme.expressive(),

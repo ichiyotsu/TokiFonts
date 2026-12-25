@@ -53,7 +53,13 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     var downloads by mutableStateOf<Map<String, FaceStatus>>(emptyMap())
         private set
     var themeMode by mutableIntStateOf(0)
-    var dynamicColor by mutableStateOf(true)
+    var dynamicColor by mutableStateOf(false)
+    internal var designAccentArgb by mutableStateOf<Int?>(null)
+        private set
+    internal var hiddenTestMenuUnlocked by mutableStateOf(false)
+        private set
+    internal var checkUpdatesOnStart by mutableStateOf(true)
+        private set
     /** 种子色下标（语义 token 的 seeds 顺序）；点选种子即关动态取色，见 [setSeed]。 */
     var seedIndex by mutableIntStateOf(0)
     var reduceMotion by mutableStateOf(false)
@@ -86,6 +92,7 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
 
     fun closeLibrarySearch() {
         librarySearchOpen = false
+        librarySearchHeaderHeight = 56.dp
         updateLibrarySearch("")
     }
 
@@ -106,6 +113,7 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
      * 算顶部内容边距，第一行不被工具区压住。不进 savedState。
      */
     var libraryToolbarHeight by mutableStateOf(48.dp)
+    internal var librarySearchHeaderHeight by mutableStateOf(56.dp)
     /** 安装页主页的机型搜索状态：开关钮在顶栏、搜索框在页里，所以放 ViewModel。不进 savedState。 */
     var installSearchOpen by mutableStateOf(false)
     var installSearchQuery by mutableStateOf("")
@@ -158,6 +166,10 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     /** 更新提醒（TokiMusic 机制）：检查只负责填充 offer，下载状态归 UpdatePrompt 自己持有。 */
     var updateOffer by mutableStateOf<LatestRelease?>(null)
     var updateChecking by mutableStateOf(false)
+    internal var manualUpdateExpanded by mutableStateOf(false)
+        private set
+    internal var manualUpdateResult by mutableStateOf<UpdateCheckResult?>(null)
+        private set
     private var updateDismissed = false
     var message by mutableStateOf<String?>(null)
     /** 每次 flash 自增：同一条文案连发两次也不会被 LaunchedEffect 当成“没变”丢掉。 */
@@ -183,7 +195,11 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
 
     init {
         themeMode = prefs.getInt(KEY_THEME, 0)
-        dynamicColor = prefs.getBoolean(KEY_DYNAMIC, true)
+        dynamicColor = prefs.getBoolean(KEY_DYNAMIC, false)
+        designAccentArgb = if (prefs.contains(KEY_ACCENT)) prefs.getInt(KEY_ACCENT, 0) else null
+        hiddenTestMenuUnlocked = prefs.getBoolean(KEY_HIDDEN_TEST, false)
+        checkUpdatesOnStart = prefs.getBoolean(KEY_CHECK_UPDATES, true)
+        if (!hiddenTestMenuUnlocked && settingsPage == "testing") settingsPage = "main"
         seedIndex = prefs.getInt(KEY_SEED, 0)
         reduceMotion = prefs.getBoolean(KEY_REDUCE_MOTION, false)
         glassVisualization = GlassVisualization.fromPercentage(prefs.getInt(KEY_GLASS_VISUALIZATION, GlassVisualization.migrateLegacy(prefs.getBoolean(KEY_BACKDROP_BLUR, true)).percentage))
@@ -345,7 +361,31 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     fun setSeed(index: Int) {
         seedIndex = index
         dynamicColor = false
-        prefs.edit().putInt(KEY_SEED, index).putBoolean(KEY_DYNAMIC, false).apply()
+        designAccentArgb = null
+        prefs.edit().putInt(KEY_SEED, index).putBoolean(KEY_DYNAMIC, false).remove(KEY_ACCENT).apply()
+    }
+
+    internal fun persistDesignAccent(value: Int?) {
+        designAccentArgb = value?.or(0xFF000000.toInt())
+        dynamicColor = false
+        if (value == null) seedIndex = 0
+        prefs.edit().apply {
+            if (designAccentArgb == null) remove(KEY_ACCENT) else putInt(KEY_ACCENT, designAccentArgb!!)
+            putBoolean(KEY_DYNAMIC, false)
+            putInt(KEY_SEED, seedIndex)
+        }.apply()
+    }
+
+    internal fun unlockTesting() {
+        if (hiddenTestMenuUnlocked) return
+        hiddenTestMenuUnlocked = true
+        prefs.edit().putBoolean(KEY_HIDDEN_TEST, true).apply()
+        flash("测试入口已开启")
+    }
+
+    internal fun persistCheckUpdatesOnStart(enabled: Boolean) {
+        checkUpdatesOnStart = enabled
+        prefs.edit().putBoolean(KEY_CHECK_UPDATES, enabled).apply()
     }
 
     fun persistReduceMotion(enabled: Boolean) {
@@ -405,18 +445,30 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
 
     fun checkUpdate(manual: Boolean) {
         if (updateChecking) return
-        if (!manual && updateDismissed) return
-        if (manual) updateDismissed = false
+        if (!manual && (updateDismissed || !checkUpdatesOnStart)) return
+        if (manual) {
+            updateDismissed = false
+            manualUpdateExpanded = true
+            manualUpdateResult = null
+        }
         updateChecking = true
         viewModelScope.launch {
-            val result = AppUpdate.check(BuildConfig.VERSION_NAME)
-            updateChecking = false
-            when (result) {
-                is UpdateCheckResult.UpdateAvailable -> updateOffer = result.release
-                UpdateCheckResult.UpToDate -> if (manual) flash("已是最新版本")
-                UpdateCheckResult.Failed -> if (manual) flash("检查更新失败，请稍后重试")
+            try {
+                val result = AppUpdate.check(BuildConfig.VERSION_NAME)
+                if (manual) {
+                    manualUpdateResult = result
+                } else if (result is UpdateCheckResult.UpdateAvailable) {
+                    updateOffer = result.release
+                }
+            } finally {
+                updateChecking = false
             }
         }
+    }
+
+    internal fun dismissManualUpdate() {
+        manualUpdateExpanded = false
+        manualUpdateResult = null
     }
 
     /** 关掉更新提醒：本次启动内不再自动弹（手动检查会重置这个标记）。下载由 UpdatePrompt 自己持有，这里没有要取消的下载。 */
@@ -715,6 +767,9 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     companion object {
         private const val KEY_THEME = "theme"
         private const val KEY_DYNAMIC = "dynamic"
+        private const val KEY_ACCENT = "design_accent_argb"
+        private const val KEY_HIDDEN_TEST = "hidden_test_menu_unlocked"
+        private const val KEY_CHECK_UPDATES = "check_update_on_start"
         private const val KEY_SEED = "seed"
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_BACKDROP_BLUR = "backdrop_blur"

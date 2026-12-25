@@ -5,6 +5,7 @@ package com.ichiyotsu.tokifonts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -15,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
 import dev.chrisbanes.haze.HazeState
@@ -32,6 +35,8 @@ fun TokiDropdownMenu(
     hazeState: HazeState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val surface = lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, .7f)
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -40,7 +45,7 @@ fun TokiDropdownMenu(
         shape = TokiMenuShape,
         // Native popup is a separate window: opaque semantic container gives a predictable
         // accessible contrast instead of sampling or stacking glass from behind the popup.
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (LocalDarkTheme.current) surface else lerp(surface, Color.White, .08f),
         border = null,
         content = content,
     )
@@ -48,7 +53,7 @@ fun TokiDropdownMenu(
 
 /**
  * 下拉菜单里的可选项：文字一律 titleMedium 粗体；
- * 选中项是一只全圆角深色胶囊（inverseSurface 底、inverseOnSurface 字，不缀 ✓），
+ * 选中项使用强调色胶囊（primary / onPrimary，不缀 ✓），
  * 未选中项是裸字。
  *
  * 间距按 8dp 一档定死（M3 实测值，见下）：
@@ -76,14 +81,15 @@ fun TokiSelectableMenuItem(
         text = {
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) scheme.inverseOnSurface else scheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                color = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
             )
         },
         onClick = onClick,
         modifier = Modifier
             .padding(horizontal = TokiSpacing.sm, vertical = 1.5.dp)
-            .then(if (selected) Modifier.clip(CircleShape).background(scheme.inverseSurface) else Modifier),
+            .then(if (selected) Modifier.clip(CircleShape).background(scheme.primary) else Modifier),
     )
 }

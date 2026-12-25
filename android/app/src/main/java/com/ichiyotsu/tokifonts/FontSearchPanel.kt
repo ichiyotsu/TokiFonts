@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -50,8 +52,11 @@ internal fun FontSearchPanel(vm: FontsViewModel, suggestions: List<FontFilenameS
         keyboard?.hide()
     }
     LaunchedEffect(Unit) { if (vm.librarySearchFamilyId == null) focus.requestFocus() }
+    val shape = RoundedCornerShape(percent = 50)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
+        Box(Modifier.fillMaxWidth().tokiSolidChromeShadow(shape)) {
+            TokiScrollChipBackdrop(shape = shape, modifier = Modifier.matchParentSize())
+            OutlinedTextField(
             value = vm.librarySearchQuery,
             onValueChange = vm::updateLibrarySearch,
             modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
@@ -66,15 +71,20 @@ internal fun FontSearchPanel(vm: FontsViewModel, suggestions: List<FontFilenameS
             },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
             ),
-            shape = RoundedCornerShape(24.dp),
+            shape = shape,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { submit() }),
-        )
+            )
+        }
         if (focused && suggestions.isNotEmpty()) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            val suggestionShape = RoundedCornerShape(24.dp)
+            Box(Modifier.fillMaxWidth().tokiSolidChromeShadow(suggestionShape)) {
+                TokiScrollChipBackdrop(shape = suggestionShape, modifier = Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
                     suggestions.forEach { suggestion ->
                         Row(

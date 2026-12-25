@@ -83,7 +83,7 @@ private val Pages = listOf(
  *   （独立按钮）用 Backdrop 采窗口里已经画好的像素，采不到再回退到这个
  *   内容根。不是 Modifier.blur。
  * - 页面切换走 AnimatedContent，规格读 motionScheme。
- * - 页面底色是 tokiPageBackground 的 surface 纵向台阶，不是纯平背景。
+ * - 页面底色是 Codesign 0.2.2 纯黑/纯白；悬浮层仍独立采样玻璃。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -155,7 +155,7 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
         val actionLabel = when (vm.tab) {
             0 -> "搜索"
             1 -> "教程"
-            else -> "切换动态取色"
+            else -> "设计"
         }
         // 没写颜色的文字取 LocalContentColor。MaterialExpressiveTheme 不提供它，
         // 默认是黑色——深色模式下直接放在背景上的文字（二级页正文）就是黑字
@@ -273,6 +273,8 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "files" -> "字体文件"
         vm.tab == 2 && vm.settingsPage == "devicefonts" -> "设备字体文件"
         vm.tab == 2 && vm.settingsPage == "general" -> "通用"
+        vm.tab == 2 && vm.settingsPage == "design" -> "设计"
+        vm.tab == 2 && vm.settingsPage == "testing" && vm.hiddenTestMenuUnlocked -> "测试"
         vm.tab == 2 && vm.settingsPage == "storage" -> "存储"
         vm.tab == 2 && vm.settingsPage == "about" -> "关于"
         else -> "设置"
@@ -298,6 +300,8 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "files" -> "settings-files"
         vm.tab == 2 && vm.settingsPage == "devicefonts" -> "settings-devicefonts"
         vm.tab == 2 && vm.settingsPage == "general" -> "settings-general"
+        vm.tab == 2 && vm.settingsPage == "design" -> "settings-design"
+        vm.tab == 2 && vm.settingsPage == "testing" && vm.hiddenTestMenuUnlocked -> "settings-testing"
         vm.tab == 2 && vm.settingsPage == "storage" -> "settings-storage"
         vm.tab == 2 && vm.settingsPage == "about" -> "settings-about"
         else -> "settings"
@@ -364,7 +368,9 @@ private fun TokiAppContent(
                 key == "settings-devicefonts" -> DeviceFontFilesScreen(vm, padding)
                 key == "settings-general" -> SettingsGeneralScreen(vm, padding)
                 key == "settings-storage" -> SettingsStorageScreen(vm, padding)
-                key == "settings-about" -> SettingsAboutScreen(vm, padding)
+                key == "settings-about" -> SettingsAboutScreen(vm, padding, active = vm.tab == 2 && vm.settingsPage == "about")
+                key == "settings-design" -> SettingsDesignScreen(vm, padding)
+                key == "settings-testing" -> SettingsTestingScreen(vm, padding)
                 else -> SettingsScreen(vm, padding)
             }
         }
@@ -384,9 +390,10 @@ private fun TokiAppContent(
         // 列表之下的窗口底色，药丸在真机上读作实心深色胶囊（用户截图）；搬到
         // 这里后用 TokiScrollChipBackdrop 采样身下滚动的列表本身。筛选面板与
         // 搜索面板在本 Box 里画得更晚，仍压在工具区之上。
-        if (onLibraryList && !vm.librarySearchOpen) {
+        if (onLibraryList) {
             vm.catalog?.let {
-                LibraryFloatingToolbar(vm, padding, Modifier.align(Alignment.TopStart))
+                if (vm.librarySearchOpen) LibrarySearchFloatingPanel(vm, padding, Modifier.align(Alignment.TopStart))
+                else LibraryFloatingToolbar(vm, padding, Modifier.align(Alignment.TopStart))
             }
         }
         val select = { index: Int ->
@@ -408,7 +415,7 @@ private fun TokiAppContent(
                 }
                 // 教程模块已删除：安装页的独立按钮保留原位，点击只提示重制中。
                 1 -> vm.flash("教程功能正在重制中")
-                else -> vm.toggleDynamic()
+                else -> vm.settingsPage = "design"
             }
         }
         if (wide) {

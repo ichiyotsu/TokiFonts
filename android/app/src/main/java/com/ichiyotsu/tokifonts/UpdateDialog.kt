@@ -57,7 +57,7 @@ fun downloadProgressText(downloadedBytes: Long, totalBytes: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -> Unit) {
+fun UpdatePrompt(release: LatestRelease, currentVersion: String, embedded: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var downloading by remember { mutableStateOf(false) }
@@ -72,12 +72,11 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
     }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(-1L) }
-    val sheetState = rememberModalBottomSheetState()
-    ModalBottomSheet(onDismissRequest = { if (!downloading) onDismiss() }, sheetState = sheetState) {
+    val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+                    .then(if (embedded) Modifier else Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)),
                 verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
             ) {
                 val testVersion = isTestVersion(release.version)
@@ -181,5 +180,11 @@ fun UpdatePrompt(release: LatestRelease, currentVersion: String, onDismiss: () -
                 }
             }
         }
+    }
+    if (embedded) {
+        content()
+    } else {
+        val sheetState = rememberModalBottomSheetState()
+        ModalBottomSheet(onDismissRequest = { if (!downloading) onDismiss() }, sheetState = sheetState) { content() }
     }
 }

@@ -1,0 +1,44 @@
+name: TokiFonts Codesign settings candidate (no publication)
+on:
+  push:
+    branches:
+      - 'work/tokifonts-about-codesign'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Full regressions (including real settings entry taps, update tracks and DB)
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest -ProborazziRecord=true --no-daemon
+      - name: Build non-distributable debug APK
+        working-directory: android
+        run: bash gradlew :app:assembleDebug --no-daemon
+      - name: Verify package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk > /tmp/fonts-badging
+          grep -F "package: name='com.ichiyotsu.tokifonts.test' versionCode='1' versionName='Test.1'" /tmp/fonts-badging
+          grep -Fx "application-label:'TokiFontsTest'" /tmp/fonts-badging
+      - name: Collect screenshot record paths
+        if: always()
+        run: find android -type f -name 'codesign-*.png' -print
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codesign-settings-visual-and-test-results
+          path: |
+            android/**/build/shots/
+            android/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn

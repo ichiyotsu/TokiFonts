@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val startDark = when (mode) { 1 -> false; 2 -> true; else -> sysDark }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
-            if (startDark) 0xFF141218.toInt() else 0xFFFEF7FF.toInt(),
+            if (startDark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(),
         ))
         setContent {
             val dark = when (vm.themeMode) {
@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
                 2 -> true
                 else -> isSystemInDarkTheme()
             }
-            TokiTheme(dark = dark, dynamic = vm.dynamicColor, seedIndex = vm.seedIndex, reduceMotion = vm.reduceMotion) {
-                // 启动自动后台检查更新：没有开关，有新版就自动弹更新提醒（UpdatePrompt）。
+            TokiTheme(dark = dark, dynamic = vm.dynamicColor, seedIndex = vm.seedIndex, reduceMotion = vm.reduceMotion, accentArgb = vm.designAccentArgb) {
+                // 默认启动检查，通用页允许关闭；有新版时保留原更新提示。
                 LaunchedEffect(Unit) { vm.checkUpdate(manual = false) }
                 TokiApp(vm)
             }
