@@ -134,19 +134,15 @@ fun TokiScrollChipBackdrop(
                     Modifier.tokiContentGlass(hazeState)
                         .background(scheme.surfaceContainer.copy(alpha = preset.veilAlpha))
                         .tokiNeutralRim(shape)
-                else Modifier.background(scheme.surfaceContainer).tokiDirectionalRim(shape),
+                else Modifier.background(scheme.surfaceContainer).tokiNeutralRim(shape),
             ),
     )
 }
 
-/** One directional 0.5dp rim; the underlying shadow is outside the clip. */
+/** Single neutral rim, no gradient, refraction or specular edge. */
 @Composable
-fun Modifier.tokiDirectionalRim(shape: Shape): Modifier {
-    val dark = LocalDarkTheme.current
-    val top = Color.White.copy(alpha = if (dark) .24f else .7f)
-    val bottom = Color.Black.copy(alpha = if (dark) .20f else .08f)
-    return border(.5.dp, Brush.verticalGradient(listOf(top, Color.Transparent, bottom)), shape)
-}
+fun Modifier.tokiNeutralRim(shape: Shape): Modifier =
+    border(.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = chromeRimAlpha(LocalDarkTheme.current)), shape)
 
 /** Gaussian source effect faded with a smooth mask; no lens distortion.
  * Uses Haze 2.0.1 real source blur rather than blurring foreground text.
