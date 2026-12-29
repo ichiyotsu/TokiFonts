@@ -258,8 +258,8 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             .fillMaxWidth()
             .onSizeChanged { vm.libraryToolbarHeight = with(density) { it.height.toDp() } }
             .padding(
-                start = padding.calculateStartPadding(layoutDirection) + TokiSpacing.pageMargin,
-                end = padding.calculateEndPadding(layoutDirection) + TokiSpacing.pageMargin,
+                start = padding.calculateStartPadding(layoutDirection) + 24.dp,
+                end = padding.calculateEndPadding(layoutDirection) + 24.dp,
                 top = padding.calculateTopPadding() + TokiSpacing.sm,
             ),
         verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
@@ -284,7 +284,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                 onClick = { vm.libraryFiltersOpen = true },
                 shape = pillShape,
                 color = Color.Transparent,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             ) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
@@ -320,7 +320,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             Surface(
                 shape = pillShape,
                 color = Color.Transparent,
-                modifier = Modifier.padding(start = TokiSpacing.sm).height(44.dp),
+                modifier = Modifier.padding(start = TokiSpacing.sm).height(48.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
@@ -333,7 +333,7 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
             }
             Spacer(Modifier.weight(1f))
             // Radius = outer 22dp minus the 4dp inset, for concentric edges in both glass modes.
-            Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(44.dp)) {
+            Surface(shape = pillShape, color = Color.Transparent, modifier = Modifier.height(48.dp)) {
                 Box {
                     TokiScrollChipBackdrop(shape = pillShape, modifier = Modifier.matchParentSize())
                     Row(
@@ -358,10 +358,10 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
                     ) {
                         listOf("列表视图", "网格视图").forEachIndexed { mode, label ->
                             val active = vm.libraryViewMode == mode
-                            TokiLongPressLabel(label, Modifier.width(44.dp).fillMaxHeight(), below = true) {
+                            TokiLongPressLabel(label, Modifier.width(48.dp).fillMaxHeight(), below = true) {
                                 Surface(
                                     onClick = { vm.libraryViewMode = mode },
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = RoundedCornerShape(20.dp),
                                     color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                     modifier = Modifier.fillMaxSize().semantics {
                                         contentDescription = label

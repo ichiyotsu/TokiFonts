@@ -386,7 +386,7 @@ private fun TokiAppContent(
             }
         }
         TokiProgressiveChrome(haze, vm.backdropBlur, top = true,
-            modifier = Modifier.align(Alignment.TopCenter).padding(start = if (wide) 96.dp else 0.dp).fillMaxWidth().height(padding.calculateTopPadding() + 16.dp))
+            modifier = Modifier.align(Alignment.TopCenter).padding(start = if (wide) 96.dp else 0.dp).fillMaxWidth().height(maxOf(padding.calculateTopPadding(), if (onLibraryList && !vm.librarySearchOpen) vm.libraryToolbarHeight else 0.dp) + 16.dp))
         if (!wide) TokiProgressiveChrome(haze, vm.backdropBlur, top = false,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomDockSpacing(nav) + BottomBarHeight + 16.dp))
         val fontDetail = vm.tab == 0 && vm.openFamilyId != null
