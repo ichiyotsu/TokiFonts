@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,16 +71,20 @@ fun OverlayTitleHeader(
     val density = LocalDensity.current
     val content = MaterialTheme.colorScheme.onSurface
     val titleShape = RoundedCornerShape(percent = 50)
-    Row(
-        modifier
-            .fillMaxWidth()
+    // Measure the entire header once, including both independent capsule rows and
+    // the system inset, so scroll content always starts below visible chrome.
+    Column(
+        modifier.fillMaxWidth()
             .onSizeChanged { onHeightMeasured(with(density) { it.height.toDp() }) }
             .statusBarsPadding()
-            .heightIn(min = 64.dp)
             .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+      Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
-    ) {
+      ) {
         // 左组贴左：菜单/返回 chip 与标题胶囊固定 12dp 间距，标题在组内截断
         // （对照 TokiMusic OverlayTitleHeader 的双组结构）。
         Row(
@@ -107,6 +112,7 @@ fun OverlayTitleHeader(
                 Modifier
                     .weight(1f, fill = false)
                     .heightIn(min = 56.dp)
+                    .testTag("primary-title-capsule")
                     .tokiChromeShadow(titleShape)
                     .clip(titleShape),
                 contentAlignment = Alignment.CenterStart,
@@ -123,17 +129,11 @@ fun OverlayTitleHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(Modifier.weight(1f, fill = false)) {
-                        val twoLines = !secondaryTitle.isNullOrBlank()
-                        Text(title, fontSize = if (twoLines) 19.sp else 22.sp,
-                            lineHeight = if (twoLines) 22.sp else 26.sp,
-                            fontWeight = FontWeight.SemiBold, color = content,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (twoLines) Text(secondaryTitle.orEmpty(),
-                            fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text(
+                        title, modifier = Modifier.weight(1f, fill = false),
+                        fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+                        color = content, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     titleBadge?.invoke()
                 }
             }
@@ -145,6 +145,32 @@ fun OverlayTitleHeader(
                 trailing()
             }
         }
+      }
+      if (!secondaryTitle.isNullOrBlank()) {
+        Box(
+            Modifier.padding(top = 4.dp, bottom = 4.dp)
+                .heightIn(min = 48.dp)
+                .testTag("secondary-title-capsule")
+                .tokiChromeShadow(titleShape).clip(titleShape),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            TokiScrollChipBackdrop(
+                shape = titleShape,
+                backdropBlur = backdropBlur,
+                hazeState = hazeState,
+                modifier = Modifier.matchParentSize(),
+                drawShadow = false,
+            )
+            Text(
+                secondaryTitle,
+                modifier = Modifier.padding(horizontal = TokiSpacing.titleGlyphInset),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = content,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+      }
     }
 }
 
