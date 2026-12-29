@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
@@ -148,12 +149,23 @@ fun Modifier.tokiNeutralRim(shape: Shape): Modifier =
  * Uses Haze 2.0.1 real source blur rather than blurring foreground text.
  * For solid/unsupported material, only a matching surface gradient remains.
  */
+internal val ChromeFadeTail = 24.dp
+internal fun progressiveTopFadeStart(opaqueHeight: Dp): Float =
+    (opaqueHeight.value.coerceAtLeast(0f) / (opaqueHeight.value.coerceAtLeast(0f) + ChromeFadeTail.value)).coerceIn(0f, 1f)
+
 @Composable
-fun TokiProgressiveChrome(state: HazeState, backdropBlur: Boolean, top: Boolean, modifier: Modifier = Modifier) {
+fun TokiProgressiveChrome(
+    state: HazeState, backdropBlur: Boolean, top: Boolean,
+    modifier: Modifier = Modifier, opaqueTopHeight: Dp = 0.dp,
+) {
     val preset = LocalGlassVisualization.current
     val surface = MaterialTheme.colorScheme.surface
     val active = backdropBlur && preset.samplesBlur && TokiBlurCapability.canSampleInWindow
-    val stops = if (top) arrayOf(0f to 1f, .35f to 1f, .65f to .65f, .85f to .15f, 1f to 0f)
+    val start = progressiveTopFadeStart(opaqueTopHeight)
+    val stops = if (top) arrayOf(0f to 1f, start to 1f,
+        (start + (1f - start) * .25f) to .84375f,
+        (start + (1f - start) * .5f) to .5f,
+        (start + (1f - start) * .75f) to .15625f, 1f to 0f)
        else arrayOf(0f to 0f, .15f to .15f, .35f to .65f, .65f to 1f, 1f to 1f)
     val colors = stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }.toTypedArray()
     val effect = if (active) Modifier.hazeBlur(

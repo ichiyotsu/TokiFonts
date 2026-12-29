@@ -81,14 +81,25 @@ fun Modifier.pressScale(
     scale: Float = 0.92f,
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
-    val s by animateFloatAsState(
-        targetValue = if (pressed) scale else 1f,
-        animationSpec = if (LocalReduceMotion.current) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "pressScale",
-    )
+    val reduced = LocalReduceMotion.current
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed, reduced) {
+        held = false
+        if (pressed && !reduced) {
+            delay(220)
+            held = true
+        }
+    }
+    val (targetX, targetY) = chromePressTarget(pressed, held, reduced, scale)
+    val sx by animateFloatAsState(targetX,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = .98f, stiffness = 438.65f),
+        label = "chromePressX")
+    val sy by animateFloatAsState(targetY,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = .98f, stiffness = 438.65f),
+        label = "chromePressY")
     return this.graphicsLayer {
-        scaleX = s
-        scaleY = s
+        scaleX = sx.coerceAtMost(1.10f)
+        scaleY = sy.coerceAtMost(1.08f)
         clip = true
     }
 }
@@ -117,7 +128,17 @@ fun TokiLongPressLabel(
 }
 
 /** 底栏仍使用 TokiFonts 的玻璃、图标及独立动作钮；只移植 TokiMusic 的跟手 pill。 */
-val BottomBarHeight = 56.dp
+val BottomBarHeight = 72.dp
+internal val BottomBarItemHeight = 56.dp
+internal val BottomBarInset = 8.dp
+internal fun chromePressTarget(pressed: Boolean, held: Boolean, reduced: Boolean, shortScale: Float = .92f): Pair<Float, Float> =
+    when {
+        reduced || !pressed -> 1f to 1f
+        held -> 1.10f to 1.08f
+        else -> shortScale.coerceIn(.9f, 1f) to shortScale.coerceIn(.9f, 1f)
+    }
+internal fun dockItemWidth(availableWidth: Dp, count: Int): Dp =
+    if (count <= 0) 0.dp else minOf(64.dp, (availableWidth - 56.dp - 8.dp - BottomBarInset * 2).coerceAtLeast(0.dp) / count)
 internal fun bottomDockSpacing(nav: Dp): Dp = maxOf(nav + 2.dp, 22.dp)
 
 @Composable
@@ -145,10 +166,9 @@ fun ExpressiveBottomBar(
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(percent = 50)
-        val inset = 4.dp
-        // Three destinations, 56dp independent action, 8dp gap; honor split-screen width.
-        val available = (maxWidth - 64.dp - inset * 2).coerceAtLeast(0.dp)
-        val itemWidth = ((available * .84f) / entries.size).coerceAtLeast(48.dp).coerceAtMost((available / entries.size).coerceAtLeast(1.dp))
+        val inset = BottomBarInset
+        // TokiMusic 0.2.2: 64dp nominal slots, 56dp item, 8dp inset and side gap.
+        val itemWidth = dockItemWidth(maxWidth, entries.size).coerceAtLeast(1.dp)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -272,11 +292,12 @@ private fun SlidingNavItems(
             val capsuleShape = RoundedCornerShape(percent = 50)
             val shadow = chromeShadowDp(LocalDarkTheme.current)
             // Indicator is a sibling of the icons: no row clip can cut off the lifted pill.
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
-                val scale = 1f + .08f * liftAmount()
+            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, BottomBarItemHeight).graphicsLayer {
+                val stretchX = 1f + .10f * liftAmount().coerceIn(0f, 1f)
+                val stretchY = 1f + .08f * liftAmount().coerceIn(0f, 1f)
                 translationX = slot() * size.width * if (rtl) -1f else 1f
-                scaleX = scale
-                scaleY = scale
+                scaleX = stretchX
+                scaleY = stretchY
                 shadowElevation = shadow.toPx() * liftAmount()
                 shape = capsuleShape
                 clip = false
@@ -284,7 +305,7 @@ private fun SlidingNavItems(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 entries.forEachIndexed { index, entry ->
                     ExpressiveNavItem(entry, index == selected, itemWidth, iconScale = {
-                        1f + .16f * liftAmount() * (1f - abs(slot() - index)).coerceIn(0f, 1f)
+                        1f + .08f * liftAmount().coerceIn(0f, 1f) * (1f - abs(slot() - index)).coerceIn(0f, 1f)
                     }) { onSelect(index) }
                 }
             }
@@ -360,7 +381,7 @@ private fun ExpressiveNavItem(
     TokiLongPressLabel(entry.label) {
         Box(
             Modifier
-                .size(width = itemWidth, height = 48.dp)
+                .size(width = itemWidth, height = BottomBarItemHeight)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,

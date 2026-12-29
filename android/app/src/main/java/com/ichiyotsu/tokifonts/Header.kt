@@ -1,5 +1,6 @@
 package com.ichiyotsu.tokifonts
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,16 +21,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -161,17 +172,45 @@ fun OverlayTitleHeader(
                 modifier = Modifier.matchParentSize(),
                 drawShadow = false,
             )
-            Text(
-                secondaryTitle,
-                modifier = Modifier.padding(horizontal = TokiSpacing.titleGlyphInset),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = content,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            OverflowSubtitle(secondaryTitle, Modifier.padding(horizontal = TokiSpacing.titleGlyphInset))
         }
       }
     }
+}
+
+internal fun shouldMarquee(textWidthPx: Int, availableWidthPx: Int, reduced: Boolean): Boolean =
+    !reduced && availableWidthPx > 0 && textWidthPx > availableWidthPx
+
+/** Only overflow scrolls; the mask belongs to the text layer, never the capsule. */
+@Composable
+private fun OverflowSubtitle(text: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium)
+    val measurer = rememberTextMeasurer()
+    val reduced = LocalReduceMotion.current
+    val textWidth = measurer.measure(text, style = style, softWrap = false, maxLines = 1).size.width
+    var width by remember { mutableIntStateOf(0) }
+    val overflowing = width > 0 && textWidth > width
+    val marquee = shouldMarquee(textWidth, width, reduced)
+    val faded = if (overflowing && !reduced) Modifier
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val edge = (12.dp.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(.25f)
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black,
+                    (1f - edge) to Color.Black, 1f to Color.Transparent),
+                blendMode = BlendMode.DstIn,
+            )
+        } else Modifier
+    Text(
+        text, modifier = modifier.onSizeChanged { width = it.width }.then(faded)
+            .then(if (marquee) Modifier.basicMarquee(iterations = Int.MAX_VALUE,
+                initialDelayMillis = 1500, repeatDelayMillis = 1800, velocity = 20.dp)
+                else Modifier),
+        style = style, color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1, softWrap = false,
+        overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis,
+    )
 }
 
 /**
