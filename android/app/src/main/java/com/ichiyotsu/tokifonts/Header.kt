@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -63,6 +65,7 @@ fun OverlayTitleHeader(
      */
     trailing: (@Composable () -> Unit)? = null,
     titleBadge: (@Composable () -> Unit)? = null,
+    secondaryTitle: String? = null,
 ) {
     val density = LocalDensity.current
     val content = MaterialTheme.colorScheme.onSurface
@@ -73,7 +76,7 @@ fun OverlayTitleHeader(
             .onSizeChanged { onHeightMeasured(with(density) { it.height.toDp() }) }
             .statusBarsPadding()
             .heightIn(min = 64.dp)
-            .padding(horizontal = TokiSpacing.pageMargin),
+            .padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -119,15 +122,17 @@ fun OverlayTitleHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f, fill = false)) {
+                        val twoLines = !secondaryTitle.isNullOrBlank()
+                        Text(title, fontSize = if (twoLines) 19.sp else 22.sp,
+                            lineHeight = if (twoLines) 22.sp else 26.sp,
+                            fontWeight = FontWeight.SemiBold, color = content,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (twoLines) Text(secondaryTitle.orEmpty(),
+                            fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     titleBadge?.invoke()
                 }
             }
@@ -208,7 +213,7 @@ fun TokiHeaderAvatarButton(
     TokiLongPressLabel(label, modifier, below = true) {
         Box(
             Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .tokiSolidChromeShadow(CircleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
                 .clip(CircleShape)
                 .clickable(

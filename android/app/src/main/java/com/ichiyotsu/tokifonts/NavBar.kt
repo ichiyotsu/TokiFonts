@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -67,6 +68,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 data class NavEntry(val icon: String, val label: String)
 
@@ -117,7 +119,8 @@ fun TokiLongPressLabel(
 }
 
 /** 底栏仍使用 TokiFonts 的玻璃、图标及独立动作钮；只移植 TokiMusic 的跟手 pill。 */
-val BottomBarHeight = 72.dp
+val BottomBarHeight = 56.dp
+internal fun bottomDockSpacing(nav: Dp): Dp = maxOf(nav + 2.dp, 22.dp)
 
 @Composable
 fun ExpressiveBottomBar(
@@ -132,20 +135,22 @@ fun ExpressiveBottomBar(
     solidStroke: Boolean,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    systemBottom: Dp = 0.dp,
 ) {
     if (entries.isEmpty()) return
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = bottomDockSpacing(systemBottom) - systemBottom)
             .semantics { contentDescription = "主导航" },
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(percent = 50)
-        val inset = TokiSpacing.sm
+        val inset = 4.dp
         // Three destinations, 56dp independent action, 8dp gap; honor split-screen width.
-        val itemWidth = minOf(64.dp, (maxWidth - 64.dp - inset * 2) / entries.size).coerceAtLeast(1.dp)
+        val available = (maxWidth - 64.dp - inset * 2).coerceAtLeast(0.dp)
+        val itemWidth = ((available * .84f) / entries.size).coerceAtLeast(48.dp).coerceAtMost((available / entries.size).coerceAtLeast(1.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -155,7 +160,7 @@ fun ExpressiveBottomBar(
                 else Modifier.animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
             ) {
                 Box(
-                    Modifier.matchParentSize().tokiSolidChromeShadow(shape, solid = solidStroke).clip(shape).then(barGlass),
+                    Modifier.matchParentSize().tokiSolidChromeShadow(shape, solid = solidStroke).clip(shape).then(barGlass).tokiDirectionalRim(shape),
                 )
                 SlidingNavItems(entries, selected, itemWidth, onSelect, reduceMotion, Modifier.padding(inset))
             }
@@ -199,7 +204,7 @@ private fun SlidingNavItems(
             dragSlot?.let { center.snapTo(it) }
             dragSlot = null
             if (reduceMotion) center.snapTo(settled.toFloat())
-            else center.animateTo(settled.toFloat(), spring(dampingRatio = .85f, stiffness = 438.65f))
+            else center.animateTo(settled.toFloat(), spring(dampingRatio = .98f, stiffness = 438.65f))
         }
     }
     // Lifting on DOWN flashes the old selection while the user taps a different tab.
@@ -268,7 +273,7 @@ private fun SlidingNavItems(
             val pill = tokiPillColor()
             val capsuleShape = RoundedCornerShape(percent = 50)
             // Indicator is a sibling of the icons: no row clip can cut off the lifted pill.
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 56.dp).graphicsLayer {
+            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
                 val scale = 1f + .08f * liftAmount()
                 translationX = slot() * size.width * if (rtl) -1f else 1f
                 scaleX = scale
@@ -284,7 +289,7 @@ private fun SlidingNavItems(
                     }) { onSelect(index) }
                 }
             }
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 56.dp).graphicsLayer {
+            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
                 val scale = 1f + .08f * liftAmount()
                 translationX = slot() * size.width * if (rtl) -1f else 1f
                 scaleX = scale
@@ -363,7 +368,7 @@ private fun ExpressiveNavItem(
     TokiLongPressLabel(entry.label) {
         Box(
             Modifier
-                .size(width = itemWidth, height = 56.dp)
+                .size(width = itemWidth, height = 48.dp)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
@@ -381,12 +386,17 @@ private fun ExpressiveNavItem(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.graphicsLayer {
-                val scale = iconScale()
-                scaleX = scale
-                scaleY = scale
-            }) {
-                Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.graphicsLayer {
+                    val scale = iconScale()
+                    scaleX = scale
+                    scaleY = scale
+                }) {
+                    Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
+                }
+                Text(entry.label, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    color = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
             }
         }
     }
@@ -431,6 +441,7 @@ fun TokiSideActionButton(
                     .fillMaxSize()
                     .clip(CircleShape)
                     .then(glass)
+                    .tokiDirectionalRim(CircleShape)
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = ripple(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),

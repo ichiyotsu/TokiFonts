@@ -1,0 +1,170 @@
+name: Publish TokiFontsTest.2
+on:
+  push:
+    branches:
+      - 'release/preview-Test.2'
+      - 'work/fonts-gaussian-test2'
+permissions:
+  contents: read
+concurrency:
+  group: tokifonts-test-2-release
+  cancel-in-progress: false
+jobs:
+  verify_and_sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: preview-Test.2
+      ASSET: TokiFontsTest.2.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Establish existing Test and published stable identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" = refs/heads/release/preview-Test.2 || "$GITHUB_REF" = refs/heads/work/fonts-gaussian-test2 ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/preview-Test.1" > "$RUNNER_TEMP/previous.json"
+          jq -e '.prerelease and (.draft|not) and any(.assets[]; .name=="TokiFontsTest.1.apk" and (.digest|startswith("sha256:")))' "$RUNNER_TEMP/previous.json"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.15" --jq .sha)" = 413e0d042403273f71e58ca22e6c78dc5fcb7610
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v0.1.15
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.15" | jq -e '.draft==false and .prerelease==false and any(.assets[]; .name=="TokiFonts-0.1.15.apk" and .digest=="sha256:0373079eef8fe1776c3bc1bea6cf3ed3d84334a2f4c07500d11492a8dbcb2f62")'
+          curl --fail --location --silent --show-error --retry 3 --output "$RUNNER_TEMP/stable.apk" https://github.com/ichiyotsu/TokiFonts/releases/download/v0.1.15/TokiFonts-0.1.15.apk
+          echo "0373079eef8fe1776c3bc1bea6cf3ed3d84334a2f4c07500d11492a8dbcb2f62  $RUNNER_TEMP/stable.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/stable.apk" > "$RUNNER_TEMP/stable-certs.txt"
+          grep -Fx Verifies "$RUNNER_TEMP/stable-certs.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/stable-certs.txt"
+          gh release download preview-Test.1 --repo "$GITHUB_REPOSITORY" --pattern TokiFontsTest.1.apk --output "$RUNNER_TEMP/previous.apk"
+          digest=$(jq -r '.assets[]|select(.name=="TokiFontsTest.1.apk")|.digest|sub("^sha256:";"")' "$RUNNER_TEMP/previous.json")
+          echo "$digest  $RUNNER_TEMP/previous.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/previous.apk" > "$RUNNER_TEMP/previous-certs.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/previous-certs.txt"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RUNNER_TEMP/previous.apk" | grep -F "package: name='com.ichiyotsu.tokifonts.test' versionCode='1' versionName='Test.1'"
+      - name: Verify initial repository data is live before a release
+        if: github.ref == 'refs/heads/release/preview-Test.2'
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://raw.githubusercontent.com/ichiyotsu/TokiFonts/b38d8521765f5d39284eb8b874874bad6aa3b263/android/app/src/main/assets/root-device-catalogue.json"
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/live-catalogue.json" "$url"
+          cmp "$RUNNER_TEMP/live-catalogue.json" android/app/src/main/assets/root-device-catalogue.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/root-device-catalogue.md?ref=Main" --jq .sha | grep -Eq '^[0-9a-f]{40}$'
+      - name: Full unit and Compose screenshot regressions
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest --no-daemon
+      - name: Build unsigned non-debug Test APK
+        working-directory: android
+        run: bash gradlew :app:assembleRelease --no-daemon
+      - name: Restore existing signing key in runner and verify signed Test identity
+        shell: bash
+        env:
+          ORIGINAL_FONTS_KEY_B64: ${{ secrets.TOKI_DEBUG_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: android
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/fonts-signing.jks"
+          trap 'rm -f "$key" "$RUNNER_TEMP/fonts-aligned.apk"' EXIT
+          test -n "$ORIGINAL_FONTS_KEY_B64"
+          printf '%s' "$ORIGINAL_FONTS_KEY_B64" | base64 -d > "$key"
+          unset ORIGINAL_FONTS_KEY_B64
+          test -s "$key"
+          keytool -list -keystore "$key" -storepass:env KEYSTORE_PASSWORD -alias androiddebugkey > /dev/null
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$unsigned"
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$RUNNER_TEMP/fonts-aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$ASSET" "$RUNNER_TEMP/fonts-aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$ASSET" > "$RUNNER_TEMP/test-certs.txt"
+          grep -Fx Verifies "$RUNNER_TEMP/test-certs.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/test-certs.txt"
+          # SDK 37 labels certificates by signing scheme (V2 Signer) instead of Signer #1.
+          signer() { sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([a-fA-F0-9]{64})[[:space:]]*$/\1/p' "$1" | tr '[:upper:]' '[:lower:]' | sort -u; }
+          old="$(signer "$RUNNER_TEMP/stable-certs.txt")"
+          new="$(signer "$RUNNER_TEMP/test-certs.txt")"
+          # Stable bytes were downloaded and pinned in preflight, and this is the
+          # public signer fingerprint verified by the official 0.1.15 release CI.
+          expected=52c3ba58e13b2b863e02af2440ae7adc534319e3be068678ce0a6a94df49aefe
+          previous="$(signer "$RUNNER_TEMP/previous-certs.txt")"
+          if [[ "$old" != "$expected" || "$new" != "$old" || "$previous" != "$new" ]]; then
+            printf 'Stable signer=%s, test signer=%s\n' "$old" "$new"
+            exit 1
+          fi
+          echo "Original stable signer verified and reused: $new"
+          "$tools/zipalign" -c -P 16 4 "$ASSET"
+          "$tools/aapt" dump badging "$ASSET" > "$RUNNER_TEMP/test-badging.txt"
+          grep -F "package: name='com.ichiyotsu.tokifonts.test' versionCode='2' versionName='Test.2'" "$RUNNER_TEMP/test-badging.txt"
+          grep -Fx "application-label:'TokiFontsTest'" "$RUNNER_TEMP/test-badging.txt"
+          ! grep -F 'application-debuggable' "$RUNNER_TEMP/test-badging.txt"
+          "$tools/aapt" dump xmltree "$ASSET" AndroidManifest.xml > "$RUNNER_TEMP/test-manifest.txt"
+          grep -F 'com.ichiyotsu.tokifonts.test.files' "$RUNNER_TEMP/test-manifest.txt"
+          sha256sum "$ASSET" > "$ASSET.sha256"
+          cat "$ASSET.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-fonts-test-2
+          path: |
+            TokiFontsTest.2.apk
+            TokiFontsTest.2.apk.sha256
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/release/preview-Test.2'
+    needs: verify_and_sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: preview-Test.2
+      ASSET: TokiFontsTest.2.apk
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-fonts-test-2
+      - name: Publish only the verified Test prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/release/preview-Test.2
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v0.1.15
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/preview-Test.1" > "$RUNNER_TEMP/previous.json"
+          jq -e '.prerelease and (.draft|not) and any(.assets[]; .name=="TokiFontsTest.1.apk" and (.digest|startswith("sha256:")))' "$RUNNER_TEMP/previous.json"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          sha256sum -c "$ASSET.sha256"
+          digest="$(awk '{print $1}' "$ASSET.sha256")"
+          before="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.15" --jq '{id,tag_name,draft,prerelease,assets:[.assets[]|{id,name,digest}]}' | jq -cS .)"
+          cat > notes.md <<'NOTES'
+          ## TokiFontsTest · Test.2
+
+          - 同步新版 Codesign，紧凑悬浮底栏，统一高斯及渐进材质，四档可视化默认 50%。
+          - 机型目录进入/恢复/手动刷新立即检查，页面可见期间每 60 秒检查，保留校验与离线缓存；165 条记录，CE 标记 21 条，移除重复机型列表。
+          - 关于页去重复标题，检查更新置于版本信息下方。
+          - 保留 Test.1 签名与独立包名，可直接更新；正式 0.1.15 不变。
+          - 真机模糊、帧率及视觉体验待确认。
+          NOTES
+          gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Test.2' --draft --prerelease --latest=false --notes-file notes.md
+          mkdir draft
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir draft --pattern "$ASSET"
+          printf '%s  %s\n' "$digest" "draft/$ASSET" | sha256sum -c -
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          curl --fail --silent --show-error --location --retry 4 --output public.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ASSET"
+          printf '%s  public.apk\n' "$digest" | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | jq -e --arg tag "$TAG" --arg asset "$ASSET" --arg digest "sha256:$digest" '.tag_name==$tag and .prerelease and (.draft|not) and (.assets|length==1) and (.assets[0].name==$asset and .assets[0].digest==$digest)'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v0.1.15
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.15" --jq .sha)" = 413e0d042403273f71e58ca22e6c78dc5fcb7610
+          after="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.15" --jq '{id,tag_name,draft,prerelease,assets:[.assets[]|{id,name,digest}]}' | jq -cS .)"
+          test "$before" = "$after"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh release delete preview-Test.1 --repo "$GITHUB_REPOSITORY" --yes
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/preview-Test.1" --jq .ref | grep -Fx refs/tags/preview-Test.1
+          echo "Published Test.2: public APK SHA-256 verified; previous Test release removed, tag preserved; stable unchanged."

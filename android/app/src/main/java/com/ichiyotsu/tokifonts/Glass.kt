@@ -10,9 +10,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
@@ -35,7 +37,7 @@ object TokiBlurCapability {
 }
 
 object TokiGlassParams {
-    const val noise = .02f
+    const val noise = 0f
     fun tints(dark: Boolean, strength: Float): List<HazeColorEffect> = if (dark) {
         listOf(HazeColorEffect.tint(Color.White.copy(alpha = .30f * strength)))
     } else {
@@ -45,8 +47,7 @@ object TokiGlassParams {
         )
     }
     fun fallback(dark: Boolean, strength: Float): Color =
-        if (dark) Color.Black.copy(alpha = maxOf(.12f, .45f * strength))
-        else Color.White.copy(alpha = maxOf(.18f, .72f * strength))
+        if (dark) Color(0xFF222227) else Color(0xFFF5F5F7)
 }
 
 internal fun tokiBlurStyle(dark: Boolean, preset: GlassVisualization = GlassVisualization.default): HazeBlurStyle =
@@ -127,8 +128,44 @@ fun TokiScrollChipBackdrop(
                 if (frosted && hazeState != null)
                     Modifier.tokiContentGlass(hazeState)
                         .background(scheme.surfaceContainer.copy(alpha = preset.veilAlpha))
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = .45f), shape)
-                else Modifier.background(scheme.surfaceContainer),
+                        .tokiDirectionalRim(shape)
+                else Modifier.background(scheme.surfaceContainer).tokiDirectionalRim(shape),
             ),
     )
+}
+
+/** One directional 0.5dp rim; the underlying shadow is outside the clip. */
+@Composable
+fun Modifier.tokiDirectionalRim(shape: Shape): Modifier {
+    val dark = LocalDarkTheme.current
+    val top = Color.White.copy(alpha = if (dark) .24f else .7f)
+    val bottom = Color.Black.copy(alpha = if (dark) .20f else .08f)
+    return border(.5.dp, Brush.verticalGradient(listOf(top, Color.Transparent, bottom)), shape)
+}
+
+/** Gaussian source effect faded with a smooth mask; no lens distortion.
+ * Uses Haze 2.0.1 real source blur rather than blurring foreground text.
+ * For solid/unsupported material, only a matching surface gradient remains.
+ */
+@Composable
+fun TokiProgressiveChrome(state: HazeState, backdropBlur: Boolean, top: Boolean, modifier: Modifier = Modifier) {
+    val preset = LocalGlassVisualization.current
+    val surface = MaterialTheme.colorScheme.surface
+    val active = backdropBlur && preset.samplesBlur && TokiBlurCapability.canSampleInWindow
+    val stops = if (top) arrayOf(0f to 1f, .35f to 1f, .65f to .65f, .85f to .15f, 1f to 0f)
+       else arrayOf(0f to 0f, .15f to .15f, .35f to .65f, .65f to 1f, 1f to 1f)
+    val colors = stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }.toTypedArray()
+    val effect = if (active) Modifier.hazeBlur(
+        input = HazeInput.Sources(state),
+        style = HazeBlurStyle {
+            blurEnabled(true)
+            blurRadius(preset.blurRadiusDp.dp)
+            mask(Brush.verticalGradient(*colors))
+            noiseFactor(0f)
+            colorEffects(emptyList())
+            fallbackColorEffect(HazeColorEffect.tint(surface))
+        },
+        performanceMode = HazePerformanceMode.Balanced,
+    ) else Modifier.background(Brush.verticalGradient(*stops.map { (position, alpha) -> position to surface.copy(alpha = alpha) }.toTypedArray()))
+    Box(modifier.then(effect))
 }

@@ -107,7 +107,7 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
     // 底栏胶囊的玻璃单独走内容源采样：胶囊宽度随标签展开/收起连续
     // 变化，平台窗口背景采样在尺寸动画里边缘会发黑（见 Glass.kt）。
     val barGlass = tokiContentChrome(haze, vm.backdropBlur)
-    val frostedChrome = vm.backdropBlur && TokiBlurCapability.canSampleInWindow
+    val frostedChrome = vm.backdropBlur && vm.glassVisualization.samplesBlur && TokiBlurCapability.canSampleInWindow
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.messageSeq) {
         val text = vm.message ?: return@LaunchedEffect
@@ -149,7 +149,7 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
             // 顶部留白按顶栏实测高度算（实测值已含状态栏 inset）。
             top = topBarHeight,
             // 底部留白按底栏高度算：导航栏 + 胶囊 72.dp + 悬空 8.dp + 16.dp 间隙。
-            bottom = if (wide) 24.dp else nav + BottomBarHeight + 24.dp,
+            bottom = if (wide) 24.dp else bottomDockSpacing(nav) + BottomBarHeight + 16.dp,
         )
         val actionIcon = when (vm.tab) {
             0 -> "search"
@@ -385,8 +385,16 @@ private fun TokiAppContent(
                 else -> SettingsScreen(vm, padding)
             }
         }
+        TokiProgressiveChrome(haze, vm.backdropBlur, top = true,
+            modifier = Modifier.align(Alignment.TopCenter).padding(start = if (wide) 96.dp else 0.dp).fillMaxWidth().height(padding.calculateTopPadding() + 16.dp))
+        if (!wide) TokiProgressiveChrome(haze, vm.backdropBlur, top = false,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomDockSpacing(nav) + BottomBarHeight + 16.dp))
+        val fontDetail = vm.tab == 0 && vm.openFamilyId != null
+        val toolModels = vm.tab == 1 && vm.installPage.startsWith("models:")
+        val toolReleases = vm.tab == 1 && vm.installPage.startsWith("releases:")
         OverlayTitleHeader(
-            title = headerTitle,
+            title = when { fontDetail -> "字体详情"; toolModels -> "机型支持"; toolReleases -> "版本"; else -> headerTitle },
+            secondaryTitle = if (fontDetail || toolModels || toolReleases) headerTitle else null,
             onBack = headerBack,
             onHeightMeasured = onHeaderHeight,
             backdropBlur = vm.backdropBlur,
@@ -431,9 +439,9 @@ private fun TokiAppContent(
         if (wide) {
             TokiNavRail(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, !frostedChrome, Modifier.align(Alignment.CenterStart))
         } else {
-            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = reduced)
+            ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = reduced, systemBottom = nav)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else nav + BottomBarHeight + 16.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else bottomDockSpacing(nav) + BottomBarHeight + 16.dp))
         // 更新提醒（TokiMusic 机制）：检查在 ViewModel，弹窗与下载状态归 UpdatePrompt。
         vm.updateOffer?.let { release ->
             UpdatePrompt(release, BuildConfig.VERSION_NAME, onDismiss = vm::dismissUpdate)
