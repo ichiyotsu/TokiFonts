@@ -1,0 +1,36 @@
+name: TokiFonts Test.2 recorded visual QA
+on:
+  push:
+    branches:
+      - 'work/fonts-gaussian-visual-qa'
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Record actual Robolectric screenshots
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest --tests '*ScreenshotTest' -Proborazzi.test.record=true --no-daemon
+      - name: Validate recorded screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          find android -path '*/build/shots/*.png' -print | sort
+          test "$(find android -path '*/build/shots/*.png' -type f | wc -l)" -eq 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fonts-test-2-recorded-screenshots
+          path: |
+            android/**/build/shots/*.png
+            android/app/build/test-results/testDebugUnitTest/TEST-*ScreenshotTest.xml
+          if-no-files-found: error
