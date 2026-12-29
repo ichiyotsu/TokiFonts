@@ -103,7 +103,6 @@ private fun ToolIcon(tool: InstallerTool) {
 fun InstallResourcesScreen(vm: FontsViewModel, padding: PaddingValues) {
     LaunchedEffect(Unit) {
         vm.refreshModelDb()
-        vm.refreshCompatibilityCatalogue()
     }
     val searching = vm.installSearchOpen
     LazyColumn(
@@ -155,25 +154,25 @@ fun InstallResourcesScreen(vm: FontsViewModel, padding: PaddingValues) {
         if (searching) {
             item { InstallModelSearchBar(vm) }
             if (vm.installSearchQuery.isNotBlank()) {
-                item { InstallModelSearchSuggestions(vm) }
-                val references = vm.compatibilityCatalogue.snapshot?.entries.orEmpty()
-                    .filter { it.matches(vm.installSearchQuery) }
+                val catalogue = vm.compatibilityCatalogue
                 item { CatalogueVersionCard(vm) }
-                if (references.isNotEmpty()) {
-                    item {
-                        Text("仓库参考记录（${references.size}）", style = MaterialTheme.typography.titleMedium)
+                if (!catalogue.useLegacyFallback) {
+                    val references = catalogue.searchRows(vm.installSearchQuery)
+                    if (references.isEmpty()) {
+                        item { Text("没有匹配的机型、版本或构建号") }
+                    } else {
+                        items(references) { row ->
+                            CatalogueRowCard(row, showTool = true, onClick = { vm.installPage = "models:${row.tool}" })
+                        }
                     }
-                    items(references) { row -> CatalogueRowCard(row, showTool = true) }
-                    item {
-                        Text("内置兼容匹配", style = MaterialTheme.typography.titleMedium)
-                    }
-                }
+                } else {
+                    item { InstallModelSearchSuggestions(vm) }
                 val hits = searchModelSupport(ToolModelSupport, InstallerTools, vm.installSearchQuery)
                 val modelGroups = groupModelHits(hits)
                 if (modelGroups.isEmpty()) {
                     item {
                         Text(
-                            if (references.isEmpty()) "没有匹配的机型、版本或构建号" else "内置兼容记录未命中，仓库记录仅供查阅。",
+                            "没有匹配的机型、版本或构建号",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -242,6 +241,7 @@ fun InstallResourcesScreen(vm: FontsViewModel, padding: PaddingValues) {
                             }
                         }
                     }
+                }
                 }
             }
         } else {

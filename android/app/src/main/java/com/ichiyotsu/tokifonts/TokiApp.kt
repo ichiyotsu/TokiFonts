@@ -44,6 +44,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -274,7 +278,7 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "devicefonts" -> "设备字体文件"
         vm.tab == 2 && vm.settingsPage == "general" -> "通用"
         vm.tab == 2 && vm.settingsPage == "storage" -> "存储"
-        vm.tab == 2 && vm.settingsPage == "about" -> "关于"
+        vm.tab == 2 && vm.settingsPage == "about" -> ""
         else -> "设置"
     }
     val headerBack: (() -> Unit)? = when {
@@ -301,6 +305,19 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "storage" -> "settings-storage"
         vm.tab == 2 && vm.settingsPage == "about" -> "settings-about"
         else -> "settings"
+    }
+    // Keep exactly one refresh loop outside animated transitions. It is cancelled when
+    // the catalogue is left or the app stops, and rechecks immediately on resume.
+    val catalogueLifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(pageKey, catalogueLifecycle) {
+        if (pageKey == "install" || pageKey.startsWith("models:")) {
+            catalogueLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    vm.refreshCompatibilityCatalogue()
+                    delay(CompatibilityCatalogue.VISIBLE_REFRESH_MS)
+                }
+            }
+        }
     }
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(

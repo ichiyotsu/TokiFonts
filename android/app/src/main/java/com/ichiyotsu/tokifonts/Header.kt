@@ -89,7 +89,7 @@ fun OverlayTitleHeader(
                     hazeState = hazeState,
                     onClick = onBack,
                 )
-                Spacer(Modifier.width(TokiSpacing.md))
+                if (title.isNotBlank()) Spacer(Modifier.width(TokiSpacing.md))
             } else if (onMenuClick != null) {
                 TokiCircleIconChip(
                     icon = "menu",
@@ -100,7 +100,7 @@ fun OverlayTitleHeader(
                 )
                 Spacer(Modifier.width(TokiSpacing.md))
             }
-            Box(
+            if (title.isNotBlank()) Box(
                 Modifier
                     .weight(1f, fill = false)
                     .heightIn(min = 56.dp)

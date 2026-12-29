@@ -1521,10 +1521,9 @@ fun autoConfigPrerequisites(matchedTools: List<InstallerTool>): List<Prerequisit
 fun InstallToolModels(vm: FontsViewModel, id: String, padding: PaddingValues) {
     LaunchedEffect(id) {
         vm.refreshModelDb()
-        vm.refreshCompatibilityCatalogue()
     }
-    val catalogueRows = vm.compatibilityCatalogue.snapshot?.entries.orEmpty().filter { it.tool == id }
-    var showLegacy by remember(id) { mutableStateOf(false) }
+    val catalogue = vm.compatibilityCatalogue
+    val catalogueRows = catalogue.rowsForTool(id)
     val tool = InstallerTools.firstOrNull { it.id == id }
     val entries = ToolModelSupport[id].orEmpty()
     LazyColumn(
@@ -1535,17 +1534,11 @@ fun InstallToolModels(vm: FontsViewModel, id: String, padding: PaddingValues) {
     ) {
         if (tool != null) {
             item { CatalogueVersionCard(vm) }
-            items(catalogueRows) { row -> CatalogueRowCard(row) }
-            if (catalogueRows.isNotEmpty() && entries.isNotEmpty()) {
-                item {
-                    TextButton(onClick = { showLegacy = !showLegacy }) {
-                        Text(if (showLegacy) "收起内置兼容记录" else "查看内置兼容记录")
-                    }
-                }
-            }
         }
-        if (catalogueRows.isNotEmpty() && !showLegacy) {
-            // The online version only supplies display metadata. Keep bundled records accessible.
+        if (tool != null && !catalogue.useLegacyFallback) {
+            // The validated repository (including the APK's bundled copy) is the single list.
+            items(catalogueRows) { row -> CatalogueRowCard(row) }
+            if (catalogueRows.isEmpty()) item { Text("没有机型数据") }
         } else if (tool == null || entries.isEmpty()) {
             item {
                 Text("没有机型数据")

@@ -85,4 +85,19 @@ class CompatibilityCatalogueTest {
         assertEquals("上次校验缓存", fallback.source)
         assertFalse(fallback.refreshing)
     }
+    @Test fun visibleCatalogueUsesOnlyOneSourceAndIncludesCEEvidence() {
+        val bundled = requireNotNull(CompatibilityCatalogue.parse(original))
+        val view = CatalogueView(bundled)
+        assertFalse(view.useLegacyFallback)
+        assertTrue(CatalogueView().useLegacyFallback)
+        val ce = view.searchRows("CE*")
+        assertTrue(ce.isNotEmpty())
+        assertTrue(ce.all { it.status == "community" || it.status == "unverified" || it.status == "not_supported" })
+        assertEquals(ce.distinct(), ce)
+        assertEquals(bundled.entries.filter { it.tool == "rootmygalaxy" }, view.rowsForTool("rootmygalaxy"))
+        assertTrue(view.rowsForTool("not-a-tool").isEmpty())
+        assertEquals(view.rowsForTool("rootmygalaxy"), CompatibilityCatalogue.fallback(view).rowsForTool("rootmygalaxy"))
+        assertEquals(60_000L, CompatibilityCatalogue.VISIBLE_REFRESH_MS)
+    }
+
 }

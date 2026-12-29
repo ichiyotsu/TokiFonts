@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'work/root-device-catalogue'
+      - 'work/fonts-live-catalogue'
 permissions:
   contents: read
 jobs:

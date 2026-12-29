@@ -51,13 +51,18 @@ internal data class CatalogueView(
     val source: String = "内置参考",
     val refreshing: Boolean = false,
     val message: String = "",
-)
+) {
+    // One display source. Never append the legacy list to a valid repository snapshot.
+    val useLegacyFallback: Boolean get() = snapshot == null
+    fun rowsForTool(id: String): List<CatalogueRow> = snapshot?.entries.orEmpty().filter { it.tool == id }
+    fun searchRows(query: String): List<CatalogueRow> = snapshot?.entries.orEmpty().filter { it.matches(query) }
+}
 
 internal object CompatibilityCatalogue {
     const val ASSET = "root-device-catalogue.json"
     const val REMOTE_URL = "https://raw.githubusercontent.com/ichiyotsu/TokiFonts/Main/android/app/src/main/assets/root-device-catalogue.json"
     const val MAX_BYTES = 256 * 1024
-    const val TTL_MS = 5L * 60 * 1000
+    const val VISIBLE_REFRESH_MS = 60_000L
     private const val CACHE = "root-device-catalogue-cache.json"
     private val tools = setOf("rootmygalaxy", "rootmygalaxy-next", "rootmygalaxy-ultra", "root-my-s24",
         "samtimer", "time-my-galaxy", "ghostsam", "dirtyfrag", "galaxycrash")

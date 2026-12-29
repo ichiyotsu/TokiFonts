@@ -222,6 +222,11 @@ fun SettingsAboutScreen(vm: FontsViewModel, padding: PaddingValues) {
         Modifier.fillMaxSize().contentEdgeFade().verticalScroll(rememberScrollState()).imePadding().padding(padding.asPagePadding()),
         verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
     ) {
+        Section(title = "") {
+            Text("TokiFontsTest", style = MaterialTheme.typography.headlineMedium)
+            Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+            Text("versionCode ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Section(title = "更新") {
             Button(
                 onClick = { vm.checkUpdate(manual = true) },
@@ -234,11 +239,6 @@ fun SettingsAboutScreen(vm: FontsViewModel, padding: PaddingValues) {
                     fontWeight = FontWeight.Bold,
                 )
             }
-        }
-        Section(title = "关于") {
-            Text("TokiFontsTest", style = MaterialTheme.typography.headlineMedium)
-            Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-            Text("versionCode ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -421,7 +421,7 @@ private fun TokiToggleButtonGroup(
 private fun Section(title: String, content: @Composable () -> Unit) {
     Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge)
             content()
         }
     }

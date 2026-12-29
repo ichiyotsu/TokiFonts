@@ -208,14 +208,9 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     internal var compatibilityCatalogue by mutableStateOf(CatalogueView())
         private set
     private var compatibilityRefreshJob: Job? = null
-    private var lastCompatibilityAttempt = -1L
-
-    fun refreshCompatibilityCatalogue(force: Boolean = false) {
+    fun refreshCompatibilityCatalogue() {
+        // Coalesce in-flight checks only; every page entry/resume/manual refresh checks the repository.
         if (compatibilityRefreshJob?.isActive == true) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (!force && lastCompatibilityAttempt >= 0 &&
-            now - lastCompatibilityAttempt < CompatibilityCatalogue.TTL_MS) return
-        lastCompatibilityAttempt = now
         val app = getApplication<Application>()
         compatibilityRefreshJob = viewModelScope.launch {
             val loaded = compatibilityCatalogue

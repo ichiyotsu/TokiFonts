@@ -1,5 +1,6 @@
 package com.ichiyotsu.tokifonts
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,7 @@ internal fun CatalogueVersionCard(vm: FontsViewModel) {
         Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("仓库机型数据库", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { vm.refreshCompatibilityCatalogue(force = true) }, enabled = !state.refreshing) {
+                TextButton(onClick = { vm.refreshCompatibilityCatalogue() }, enabled = !state.refreshing) {
                     Text(if (state.refreshing) "更新中" else "刷新")
                 }
             }
@@ -38,9 +39,9 @@ internal fun CatalogueVersionCard(vm: FontsViewModel) {
 }
 
 @Composable
-internal fun CatalogueRowCard(row: CatalogueRow, showTool: Boolean = false) {
+internal fun CatalogueRowCard(row: CatalogueRow, showTool: Boolean = false, onClick: (() -> Unit)? = null) {
     Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth()) {
+        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
             if (showTool) Text(InstallerTools.firstOrNull { it.id == row.tool }?.name ?: row.tool,
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
