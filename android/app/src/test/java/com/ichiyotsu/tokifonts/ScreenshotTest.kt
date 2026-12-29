@@ -38,11 +38,26 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("build/shots/detail-dark.png")
     }
 
+    @Test fun libraryLightGaussian25() = presetShot(false, GlassVisualization.P25)
+    @Test fun libraryDarkGaussian25() = presetShot(true, GlassVisualization.P25)
+    @Test fun libraryLightGaussian75() = presetShot(false, GlassVisualization.P75)
+    @Test fun libraryDarkGaussian75() = presetShot(true, GlassVisualization.P75)
+    @Test fun libraryLightSolid() = presetShot(false, GlassVisualization.P100)
+    @Test fun libraryDarkSolid() = presetShot(true, GlassVisualization.P100)
+
+    private fun presetShot(dark: Boolean, preset: GlassVisualization) {
+        val vm = ready(dark)
+        vm.persistGlassVisualization(preset)
+        show(vm, 0)
+        rule.onRoot().captureRoboImage("build/shots/library-${if (dark) "dark" else "light"}-${preset.percentage}.png")
+    }
+
     private fun ready(dark: Boolean): FontsViewModel {
         val vm = FontsViewModel(RuntimeEnvironment.getApplication())
         vm.prepareForTest()
         vm.dynamicColor = false
         vm.persistTheme(if (dark) 2 else 1)
+        vm.persistGlassVisualization(GlassVisualization.P50)
         return vm
     }
 

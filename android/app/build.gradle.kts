@@ -40,6 +40,8 @@ android {
             // 截图测试默认比对 golden 图，不再每次都重录：
             // 需要更新 golden 时用 ./gradlew test -ProborazziRecord=true 跑一次，再把新图提交。
             all {
+                // Maven Central canonical endpoint avoids repo1 runtime artifact throttling.
+                it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
                 it.testLogging {
                     events("failed")
                     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
