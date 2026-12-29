@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 2026122501,
-  "published": "2026-12-25",
+  "revision": 2026122901,
+  "published": "2026-12-29",
   "entries": [
     {
       "tool": "rootmygalaxy",
@@ -1670,7 +1670,7 @@
       "codes": "SM-F966U",
       "region": "美版",
       "system": "OneUI 9",
-      "firmware": "社区提交报告（聚合站未复现）",
+      "firmware": "-CE*（机型级记录，无已知固件构建号） · 社区提交报告（聚合站未复现）",
       "status": "unverified",
       "source": "mitschud/DirtyFrag",
       "origin": "2026-12-25 用户整理"
@@ -1681,8 +1681,8 @@
       "codes": "SM-S931B",
       "region": "欧版/全球版",
       "system": "—",
-      "firmware": "维护者在 v1.17 发布说明中确认（无构建号）",
-      "status": "official",
+      "firmware": "-CE*（机型级记录，无已知固件构建号） · 维护者在 v1.17 发布说明中确认（无构建号）",
+      "status": "community",
       "source": "mitschud/DirtyFrag",
       "origin": "2026-12-25 用户整理"
     },
@@ -1692,7 +1692,7 @@
       "codes": "SM-A346M",
       "region": "国际版",
       "system": "内核 6.6.92",
-      "firmware": "v1.16 发布说明提及，修复后成功未明示",
+      "firmware": "-CE*（机型级记录，无已知固件构建号） · v1.16 发布说明提及，修复后成功未明示",
       "status": "unverified",
       "source": "mitschud/DirtyFrag",
       "origin": "2026-12-25 用户整理"
@@ -1703,8 +1703,8 @@
       "codes": "SM-S176V",
       "region": "运营商版",
       "system": "—",
-      "firmware": "XDA 单条成功报告（无构建/内核信息）",
-      "status": "official",
+      "firmware": "-CE*（机型级记录，无已知固件构建号） · XDA 单条成功报告（无构建/内核信息）",
+      "status": "unverified",
       "source": "mitschud/DirtyFrag",
       "origin": "2026-12-25 用户整理"
     },
