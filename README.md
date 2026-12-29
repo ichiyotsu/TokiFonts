@@ -41,3 +41,7 @@ Android 工程位于 `android/`，采用 Kotlin、Jetpack Compose 和 Material 3
 项目未声明统一的根目录许可证；字体资源以各自许可为准，随软件附带的许可见 [第三方许可](android/app/src/main/assets/licenses/NOTICE.txt)。
 
 次版本更新（如 0.1.x → 0.2.0）时复核本页和正式版截图；补丁、Beta 与 Test 的变更见 Releases。
+
+### Test.2 设计预览
+
+测试版的 [Codesign Gaussian Dock 接入说明](docs/codesign-gaussian-dock.md) 与 [机型目录更新](docs/root-device-catalogue.md)。本分支不影响正式版。
