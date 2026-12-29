@@ -17,7 +17,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -68,7 +67,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 data class NavEntry(val icon: String, val label: String)
 
@@ -160,7 +158,7 @@ fun ExpressiveBottomBar(
                 else Modifier.animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
             ) {
                 Box(
-                    Modifier.matchParentSize().tokiSolidChromeShadow(shape, solid = solidStroke).clip(shape).then(barGlass).tokiDirectionalRim(shape),
+                    Modifier.matchParentSize().tokiChromeShadow(shape).clip(shape).then(barGlass).tokiNeutralRim(shape),
                 )
                 SlidingNavItems(entries, selected, itemWidth, onSelect, reduceMotion, Modifier.padding(inset))
             }
@@ -272,13 +270,14 @@ private fun SlidingNavItems(
             val liftAmount = { lift.value }
             val pill = tokiPillColor()
             val capsuleShape = RoundedCornerShape(percent = 50)
+            val shadow = chromeShadowDp(LocalDarkTheme.current)
             // Indicator is a sibling of the icons: no row clip can cut off the lifted pill.
             Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
                 val scale = 1f + .08f * liftAmount()
                 translationX = slot() * size.width * if (rtl) -1f else 1f
                 scaleX = scale
                 scaleY = scale
-                shadowElevation = 10.dp.toPx() * liftAmount()
+                shadowElevation = shadow.toPx() * liftAmount()
                 shape = capsuleShape
                 clip = false
             }.background(pill, capsuleShape))
@@ -289,13 +288,6 @@ private fun SlidingNavItems(
                     }) { onSelect(index) }
                 }
             }
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
-                val scale = 1f + .08f * liftAmount()
-                translationX = slot() * size.width * if (rtl) -1f else 1f
-                scaleX = scale
-                scaleY = scale
-                alpha = .10f * liftAmount()
-            }.background(Color.White, capsuleShape))
         }
     }
 }
@@ -386,17 +378,12 @@ private fun ExpressiveNavItem(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.graphicsLayer {
-                    val scale = iconScale()
-                    scaleX = scale
-                    scaleY = scale
-                }) {
-                    Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
-                }
-                Text(entry.label, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    color = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
+            Box(Modifier.graphicsLayer {
+                val scale = iconScale()
+                scaleX = scale
+                scaleY = scale
+            }) {
+                Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
             }
         }
     }
@@ -427,7 +414,7 @@ fun TokiSideActionButton(
     val tooltipState = rememberTooltipState()
     // 布局和命中都锁在 56dp 圆里。模糊和按压缩放不能画出这个圆，
     // 否则动画过程中会盖住旁边的胶囊。可见间距仍由外层 8dp 决定。
-    Box(modifier.requiredSize(56.dp).tokiSolidChromeShadow(CircleShape, solid = solidFill)) {
+    Box(modifier.requiredSize(56.dp).tokiChromeShadow(CircleShape)) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
             tooltip = { PlainTooltip { Text(contentDescription) } },
@@ -441,7 +428,7 @@ fun TokiSideActionButton(
                     .fillMaxSize()
                     .clip(CircleShape)
                     .then(glass)
-                    .tokiDirectionalRim(CircleShape)
+                    .tokiNeutralRim(CircleShape)
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = ripple(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),

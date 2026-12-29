@@ -150,6 +150,9 @@ internal fun libraryFiltersActive(vm: FontsViewModel): Boolean =
         vm.libraryScriptFilter != null || vm.libraryLanguageFilter != null || vm.libraryCategoryFilter != null ||
         vm.libraryPreviewOverride.isNotBlank()
 
+/** The absolute header inset is added once; measured accessory height is local. */
+internal fun libraryContentTop(header: Dp, accessory: Dp): Dp = header + TokiSpacing.sm + accessory + TokiSpacing.sm
+
 @Composable
 fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
     val catalog = vm.catalog ?: return
@@ -176,8 +179,7 @@ fun LibraryScreen(vm: FontsViewModel, padding: PaddingValues) {
         val listPadding = PaddingValues(
             start = start,
             end = end,
-            top = padding.calculateTopPadding() + TokiSpacing.sm +
-                (if (searching) searchHeaderHeight else vm.libraryToolbarHeight) + TokiSpacing.sm,
+            top = libraryContentTop(padding.calculateTopPadding(), if (searching) searchHeaderHeight else vm.libraryToolbarHeight),
             bottom = padding.calculateBottomPadding() + TokiSpacing.sm,
         )
         if (vm.libraryViewMode == 1) {
@@ -256,12 +258,13 @@ fun LibraryFloatingToolbar(vm: FontsViewModel, padding: PaddingValues, modifier:
     Column(
         modifier.then(Modifier)
             .fillMaxWidth()
-            .onSizeChanged { vm.libraryToolbarHeight = with(density) { it.height.toDp() } }
             .padding(
                 start = padding.calculateStartPadding(layoutDirection) + 24.dp,
                 end = padding.calculateEndPadding(layoutDirection) + 24.dp,
                 top = padding.calculateTopPadding() + TokiSpacing.sm,
-            ),
+            )
+            // Measure toolbar content only, after absolute header position has been applied.
+            .onSizeChanged { vm.libraryToolbarHeight = with(density) { it.height.toDp() } },
         verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
     ) {
         vm.bulk?.let {

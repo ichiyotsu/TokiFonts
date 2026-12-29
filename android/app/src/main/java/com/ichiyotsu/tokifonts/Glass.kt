@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxSize
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
@@ -97,17 +96,22 @@ fun tokiContentChrome(state: HazeState, backdropBlur: Boolean): Modifier {
     }
 }
 
-/** Place before the clip so the monochrome solid capsule retains its unobtrusive edge. */
+/** Shared quiet chrome; no double shadows, bright edge or lens highlight. */
+internal fun chromeRimAlpha(dark: Boolean) = if (dark) .10f else .06f
+internal fun chromeShadowDp(dark: Boolean) = if (dark) 1.dp else 1.5.dp
+
+@Composable
+fun Modifier.tokiChromeShadow(shape: Shape): Modifier =
+    shadow(
+        elevation = chromeShadowDp(LocalDarkTheme.current), shape = shape, clip = false,
+        ambientColor = Color.Black.copy(alpha = .08f),
+        spotColor = Color.Black.copy(alpha = .10f),
+    )
+
+/** Compatibility entry point for existing chrome callers. */
 @Composable
 fun Modifier.tokiSolidChromeShadow(shape: Shape, solid: Boolean = !LocalBackdropBlur.current): Modifier =
-    if (!solid) this else {
-        val darkness = if (LocalDarkTheme.current) .75f else 1f
-        shadow(
-            elevation = (3f * darkness).dp, shape = shape, clip = false,
-            ambientColor = Color.Black.copy(alpha = .10f * darkness),
-            spotColor = Color.Black.copy(alpha = .16f * darkness),
-        )
-    }
+    if (solid) tokiChromeShadow(shape) else this
 
 /** Top title, back button, filter chips and floating panel use one material recipe. */
 @Composable
@@ -116,19 +120,20 @@ fun TokiScrollChipBackdrop(
     backdropBlur: Boolean = LocalBackdropBlur.current,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalHazeState.current,
+    drawShadow: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val preset = LocalGlassVisualization.current
     val frosted = backdropBlur && preset.samplesBlur && TokiBlurCapability.canSampleInWindow && hazeState != null
     Box(
         modifier
-            .tokiSolidChromeShadow(shape, solid = !frosted)
+            .then(if (drawShadow) Modifier.tokiChromeShadow(shape) else Modifier)
             .clip(shape)
             .then(
                 if (frosted && hazeState != null)
                     Modifier.tokiContentGlass(hazeState)
                         .background(scheme.surfaceContainer.copy(alpha = preset.veilAlpha))
-                        .tokiDirectionalRim(shape)
+                        .tokiNeutralRim(shape)
                 else Modifier.background(scheme.surfaceContainer).tokiDirectionalRim(shape),
             ),
     )

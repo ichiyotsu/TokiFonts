@@ -13,6 +13,18 @@ class GaussianDockTest {
         assertTrue(GlassVisualization.P25.samplesBlur)
     }
 
+    @Test fun neutralRimAndShadowAcrossThemes() {
+        assertEquals(.06f, chromeRimAlpha(false), 0f)
+        assertEquals(.10f, chromeRimAlpha(true), 0f)
+        assertEquals(1.5.dp, chromeShadowDp(false))
+        assertEquals(1.dp, chromeShadowDp(true))
+    }
+
+    @Test fun accessoryTopPaddingCountsHeaderOnce() {
+        assertEquals(128.dp, libraryContentTop(64.dp, 48.dp))
+        assertEquals(80.dp, libraryContentTop(64.dp, 0.dp))
+    }
+
     @Test fun compactDockAndSafeBottom() {
         assertEquals(56.dp, BottomBarHeight)
         assertEquals(22.dp, bottomDockSpacing(0.dp))

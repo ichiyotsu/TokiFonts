@@ -2,6 +2,7 @@
 
 package com.ichiyotsu.tokifonts
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -41,7 +42,8 @@ fun TokiDropdownMenu(
         // Native popup is a separate window: opaque semantic container gives a predictable
         // accessible contrast instead of sampling or stacking glass from behind the popup.
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        border = null,
+        shadowElevation = chromeShadowDp(LocalDarkTheme.current),
+        border = BorderStroke(.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = chromeRimAlpha(LocalDarkTheme.current))),
         content = content,
     )
 }

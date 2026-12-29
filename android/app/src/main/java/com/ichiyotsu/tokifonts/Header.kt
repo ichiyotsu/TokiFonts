@@ -107,7 +107,7 @@ fun OverlayTitleHeader(
                 Modifier
                     .weight(1f, fill = false)
                     .heightIn(min = 56.dp)
-                    .tokiSolidChromeShadow(titleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
+                    .tokiChromeShadow(titleShape)
                     .clip(titleShape),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -116,6 +116,7 @@ fun OverlayTitleHeader(
                     backdropBlur = backdropBlur,
                     hazeState = hazeState,
                     modifier = Modifier.matchParentSize(),
+                    drawShadow = false,
                 )
                 Row(
                     Modifier.padding(horizontal = TokiSpacing.titleGlyphInset),
@@ -169,7 +170,7 @@ fun TokiCircleIconChip(
         Box(
             Modifier
                 .size(56.dp)
-                .tokiSolidChromeShadow(CircleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
+                .tokiChromeShadow(CircleShape)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
@@ -185,6 +186,7 @@ fun TokiCircleIconChip(
                 backdropBlur = backdropBlur,
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
+                    drawShadow = false,
             )
             Symbol(icon, filled = true, size = 24.dp, tint = if (enabled) content else content.copy(alpha = .38f))
         }
@@ -214,7 +216,7 @@ fun TokiHeaderAvatarButton(
         Box(
             Modifier
                 .size(56.dp)
-                .tokiSolidChromeShadow(CircleShape, solid = !backdropBlur || !TokiBlurCapability.canSampleInWindow)
+                .tokiChromeShadow(CircleShape)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
@@ -230,6 +232,7 @@ fun TokiHeaderAvatarButton(
                 backdropBlur = backdropBlur,
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
+                    drawShadow = false,
             )
             Symbol(icon, filled = true, size = 24.dp, tint = if (enabled) content else content.copy(alpha = .38f))
         }

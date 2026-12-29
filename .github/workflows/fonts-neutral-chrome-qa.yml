@@ -1,0 +1,46 @@
+name: TokiFonts neutral chrome candidate QA
+on:
+  push:
+    branches:
+      - 'work/fonts-neutral-chrome'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Full unit and actual screenshot regressions
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --no-daemon
+      - name: Validate screenshot count and test summaries
+        run: |
+          set -euo pipefail
+          test "$(find android -path '*/build/shots/*.png' -type f | wc -l)" -eq 14
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          roots=[ET.parse(p).getroot() for p in glob.glob('android/app/build/test-results/testDebugUnitTest/TEST-*.xml')]
+          assert roots
+          totals={key:sum(int(r.get(key, '0')) for r in roots) for key in ['tests','failures','errors','skipped']}
+          print(totals)
+          assert totals['failures']==totals['errors']==0
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fonts-neutral-chrome-qa
+          path: |
+            android/**/build/shots/*.png
+            android/app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: error
+      - name: Build debug candidate; no release or signing
+        working-directory: android
+        run: bash gradlew :app:assembleDebug --no-daemon

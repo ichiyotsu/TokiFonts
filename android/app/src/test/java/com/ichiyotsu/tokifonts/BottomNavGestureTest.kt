@@ -43,6 +43,11 @@ class BottomNavGestureTest {
                 )
             }
         }
+        // Icon-only dock keeps real destination labels for TalkBack, not rendered text.
+        listOf("字体", "安装", "我的").forEach { label ->
+            rule.onNodeWithContentDescription(label).assertExists()
+            rule.onNodeWithText(label).assertDoesNotExist()
+        }
         val nav = rule.onNodeWithTag("bottom-nav-capsule", useUnmergedTree = true)
         nav.performTouchInput {
             click(Offset(width * 5f / 6f, center.y))
