@@ -59,6 +59,21 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
     var reduceMotion by mutableStateOf(false)
     internal var glassVisualization by mutableStateOf(GlassVisualization.default)
         private set
+    var testingUnlocked by mutableStateOf(false)
+        private set
+    private var aboutTaps = 0
+
+    fun tapAboutCard() {
+        if (testingUnlocked) return
+        if (++aboutTaps >= 5) {
+            testingUnlocked = true
+            prefs.edit().putBoolean(KEY_TESTING_UNLOCKED, true).apply()
+            flash("测试功能已开启")
+        }
+    }
+
+    fun resetAboutTaps() { aboutTaps = 0 }
+
     var backdropBlur: Boolean
         get() = glassVisualization.samplesBlur
         set(enabled) { glassVisualization = GlassVisualization.migrateLegacy(enabled) }
@@ -186,6 +201,8 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC, true)
         seedIndex = prefs.getInt(KEY_SEED, 0)
         reduceMotion = prefs.getBoolean(KEY_REDUCE_MOTION, false)
+        testingUnlocked = prefs.getBoolean(KEY_TESTING_UNLOCKED, false)
+        if (settingsPage == "testing" && !testingUnlocked) settingsPage = "main"
         glassVisualization = GlassVisualization.fromPercentage(prefs.getInt(KEY_GLASS_VISUALIZATION, GlassVisualization.migrateLegacy(prefs.getBoolean(KEY_BACKDROP_BLUR, true)).percentage))
         previewText = prefs.getString(KEY_PREVIEW, DEFAULT_PREVIEW) ?: DEFAULT_PREVIEW
         previewOverrides = decodeOverrides(prefs.getString(KEY_PREVIEW_OVERRIDES, null))
@@ -714,6 +731,7 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_BACKDROP_BLUR = "backdrop_blur"
         private const val KEY_GLASS_VISUALIZATION = "glass_visualization"
+        private const val KEY_TESTING_UNLOCKED = "testing_unlocked"
         private const val KEY_PREVIEW = "preview"
         private const val KEY_PREVIEW_OVERRIDES = "preview_overrides"
         private fun decodeOverrides(raw: String?): Map<String, String> {

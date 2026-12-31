@@ -49,136 +49,60 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * 设置页的行语言，照 TokiMusic「我的」页（ui/settings 的 SubRow 与二级页行）：
- * 同组卡片用分段圆角（组首上 28 / 下 4、中间 4、组末上 4 / 下 28、单项 28），
- * 组内行距 4dp，行高 64dp；说明文字不塞进卡片，移到卡外单独一行
- * （bodySmall、onSurfaceVariant、水平 4dp）。
- */
-enum class SettingsSegment { First, Middle, Last, Single }
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.ichiyotsu.codesign.blur.CodesignSettingsBody
+import io.github.ichiyotsu.codesign.blur.CodesignSettingsGroup
+import io.github.ichiyotsu.codesign.blur.CodesignPreferenceRow
+import io.github.ichiyotsu.codesign.blur.codesignRowPosition
 
-fun settingsSegmentShape(segment: SettingsSegment): Shape = when (segment) {
-    SettingsSegment.First -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    SettingsSegment.Middle -> RoundedCornerShape(4.dp)
-    SettingsSegment.Last -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-    SettingsSegment.Single -> RoundedCornerShape(28.dp)
-}
+private fun settingsIcon(name: String): ImageVector? = RoundedIconByName[name]
 
-/** 设置入口行：标题 + 右侧 chevron，整卡可点（TokiMusic 的 SubRow）。 */
 @Composable
-fun SettingsEntryRow(
-    title: String,
-    segment: SettingsSegment,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
+private fun FontsSettingsBody(
+    padding: PaddingValues,
+    scrollState: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = settingsSegmentShape(segment),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.weight(1f))
-            Symbol("chevron_right", size = 24.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** 设置开关行：整卡可点切换，右侧是 Switch（TokiMusic 二级页的开关行）。 */
-@Composable
-fun SettingsSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    segment: SettingsSegment,
-    enabled: Boolean = true,
-) {
-    Card(
-        onClick = { onCheckedChange(!checked) },
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = settingsSegmentShape(segment),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        }
-    }
-}
-
-/** 设置动作行：整卡可点的纯标题行（如「清除下载」），无 chevron、无控件。 */
-@Composable
-private fun SettingsActionRow(
-    title: String,
-    segment: SettingsSegment,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = settingsSegmentShape(segment),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-/** 卡外说明行：跟在对应卡片下方（TokiMusic 把备注移到栏外的做法）。 */
-@Composable
-fun SettingsNote(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp),
+    val direction = LocalLayoutDirection.current
+    CodesignSettingsBody(
+        modifier = Modifier.fillMaxSize().contentEdgeFade().imePadding()
+            .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction)),
+        topPadding = padding.calculateTopPadding() + 8.dp,
+        bottomPadding = padding.calculateBottomPadding() + 24.dp,
+        scrollState = scrollState,
+        content = content,
     )
 }
 
-/**
- * 设置索引页（settingsPage = "main"）：入口组（通用 / 存储 / 关于）+ 全局预览文字。
- * 去向：外观 → 通用页（SettingsGeneralScreen）；存储整段（计数 / 一键下载 /
- * 文件管理 / 设备字体文件 / 清除）→ 存储页（SettingsStorageScreen）；更新与关于
- * 合并进「关于」页（SettingsAboutScreen）。全局预览文字原在通用页，本轮按
- * 用户要求搬到索引页、放在入口组下方（关于入口之下）。
- */
+@Composable
+fun SettingsNote(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp))
+}
+
 @Composable
 fun SettingsScreen(vm: FontsViewModel, padding: PaddingValues) {
-    Column(
-        Modifier.fillMaxSize().contentEdgeFade().verticalScroll(vm.settingsScrollState).imePadding().padding(padding.asPagePadding()),
-        verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SettingsEntryRow("通用", SettingsSegment.First) { vm.settingsPage = "general" }
-            SettingsEntryRow("存储", SettingsSegment.Middle) { vm.settingsPage = "storage" }
-            SettingsEntryRow("关于", SettingsSegment.Last) { vm.settingsPage = "about" }
+    FontsSettingsBody(padding, vm.settingsScrollState) {
+        CodesignSettingsGroup {
+            val count = if (vm.testingUnlocked) 4 else 3
+            CodesignPreferenceRow("通用", position = codesignRowPosition(0, count),
+                leadingIcon = settingsIcon("tune"), onClick = { vm.settingsPage = "general" })
+            CodesignPreferenceRow("存储", position = codesignRowPosition(1, count),
+                leadingIcon = settingsIcon("folder_open"), onClick = { vm.settingsPage = "storage" })
+            CodesignPreferenceRow("关于", position = codesignRowPosition(2, count),
+                leadingIcon = settingsIcon("smartphone"), onClick = { vm.settingsPage = "about" })
+            if (vm.testingUnlocked) CodesignPreferenceRow("测试", position = codesignRowPosition(3, count),
+                leadingIcon = settingsIcon("palette"), onClick = { vm.settingsPage = "testing" })
         }
-        // 「全局预览文字」标题在框外上方（与设置页其它段标题同一落位，用户定）；
-        // 框内只剩预览文字与右侧的恢复默认图标钮。预览文字框用 Android 17 /
-        // M3 Expressive 的填充式输入框：大圆角、填充容器色、静止状态不描边
-        // 不画下划线；标签槽去掉后框高随之变矮（不再为空标签留位）。
-        Column(verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
-            Text(
-                "全局预览文字",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = TokiSpacing.titleGlyphInset),
-            )
+        CodesignSettingsGroup(title = "全局预览文字") {
             TextField(
             value = vm.previewText,
             onValueChange = vm::updatePreview,
@@ -207,97 +131,78 @@ fun SettingsScreen(vm: FontsViewModel, padding: PaddingValues) {
                 }
             },
             )
+
         }
         SettingsNote("字体列表和还没单独改过的详情页都用这段文字。某一套字体在详情页改过的，不会被这里覆盖。")
     }
 }
 
-/**
- * 关于页（settingsPage = "about"）：原索引页的「更新」与「关于」两段合并到这里，
- * 仍用 Section 卡：更新段是检查更新按钮，关于段是应用名与版本号。
- */
 @Composable
 fun SettingsAboutScreen(vm: FontsViewModel, padding: PaddingValues) {
-    Column(
-        Modifier.fillMaxSize().contentEdgeFade().verticalScroll(rememberScrollState()).imePadding().padding(padding.asPagePadding()),
-        verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
-    ) {
-        Section(title = "") {
-            Text("TokiFontsTest", style = MaterialTheme.typography.headlineMedium)
-            Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-            Text("versionCode ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Section(title = "更新") {
-            Button(
-                onClick = { vm.checkUpdate(manual = true) },
+    DisposableEffect(vm) { onDispose { vm.resetAboutTaps() } }
+    FontsSettingsBody(padding) {
+        CodesignSettingsGroup {
+            CodesignPreferenceRow(
+                title = "TokiFontsTest", position = codesignRowPosition(0, 2),
+                summary = "版本 ${BuildConfig.VERSION_NAME} · versionCode ${BuildConfig.VERSION_CODE}",
+                leadingIcon = settingsIcon("text_fields"),
+                modifier = Modifier.testTag("about-version-card"),
+                onClick = vm::tapAboutCard,
+                showArrow = false,
+            )
+            CodesignPreferenceRow(
+                title = if (vm.updateChecking) "正在检查" else "检查更新",
+                position = codesignRowPosition(1, 2),
+                leadingIcon = settingsIcon("download"),
                 enabled = !vm.updateChecking,
-                modifier = Modifier.heightIn(min = 56.dp),
-            ) {
-                Text(
-                    if (vm.updateChecking) "正在检查" else "检查更新",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+                onClick = { vm.checkUpdate(manual = true) },
+                showArrow = false,
+            )
         }
     }
 }
 
-/**
- * 通用页（settingsPage = "general"）：原「外观」一段（预览文字已搬到索引页）。
- * 每个开关一张 Single 分段卡 + 一条卡外说明；主题组是一张 Single 卡，
- * 控件与标签收进卡内。
- */
 @Composable
 fun SettingsGeneralScreen(vm: FontsViewModel, padding: PaddingValues) {
-    Column(
-        Modifier.fillMaxSize().contentEdgeFade().verticalScroll(rememberScrollState()).imePadding().padding(padding.asPagePadding()),
-        verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = settingsSegmentShape(SettingsSegment.Single),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingsChoiceDropdown("主题", listOf("跟随系统", "浅色", "深色"), vm.themeMode, vm::persistTheme)
-            }
+    FontsSettingsBody(padding) {
+        CodesignSettingsGroup {
+            CodesignPreferenceRow(
+                title = "主题", position = codesignRowPosition(0, 3),
+                leadingIcon = settingsIcon("palette"),
+                trailing = { SettingsValueDropdown(listOf("跟随系统", "浅色", "深色"), vm.themeMode, vm::persistTheme) },
+            )
+            CodesignPreferenceRow(
+                title = "动态取色", summary = if (supportsDynamicColor) "用壁纸颜色生成界面配色" else "当前系统不支持动态取色",
+                position = codesignRowPosition(1, 3), leadingIcon = settingsIcon("palette"), enabled = supportsDynamicColor,
+                trailing = { Switch(checked = vm.dynamicColor && supportsDynamicColor, onCheckedChange = vm::setDynamic, enabled = supportsDynamicColor) },
+            )
+            CodesignPreferenceRow(
+                title = "减少动效", summary = "减少位移、缩放与页面动画，同时遵循系统动画设置",
+                position = codesignRowPosition(2, 3), leadingIcon = settingsIcon("tune"),
+                trailing = { Switch(checked = vm.reduceMotion, onCheckedChange = vm::persistReduceMotion) },
+            )
         }
-        SettingsSwitchRow(
-            "动态取色",
-            vm.dynamicColor && supportsDynamicColor,
-            { vm.setDynamic(it) },
-            SettingsSegment.Single,
-            enabled = supportsDynamicColor,
-        )
-        SettingsNote(if (supportsDynamicColor) "用壁纸颜色生成界面配色" else "当前系统不支持动态取色")
-        SettingsSwitchRow("减少动效", vm.reduceMotion, vm::persistReduceMotion, SettingsSegment.Single)
-        SettingsNote("减少位移、缩放与页面动画，同时遵循系统动画设置")
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = settingsSegmentShape(SettingsSegment.Single),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(Modifier.padding(TokiSpacing.xl)) {
-                SettingsChoiceDropdown(
-                    "玻璃可视化",
-                    GlassVisualization.entries.map { "${it.percentage}%" },
-                    vm.glassVisualization.ordinal,
-                    { vm.persistGlassVisualization(GlassVisualization.entries[it]) },
-                )
-            }
-        }
-        SettingsNote("100% 为纯色，25%–75% 逐级降低遮罩强度与背景模糊")
     }
 }
 
-/** Common setting choice row, right aligned value with a single anchor. */
 @Composable
-private fun SettingsChoiceDropdown(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun SettingsTestingScreen(vm: FontsViewModel, padding: PaddingValues) {
+    FontsSettingsBody(padding) {
+        CodesignSettingsGroup(title = "可视化") {
+            CodesignPreferenceRow(
+                title = "玻璃可视化", leadingIcon = settingsIcon("palette"),
+                trailing = { SettingsValueDropdown(GlassVisualization.entries.map { "${it.percentage}%" },
+                    vm.glassVisualization.ordinal, { vm.persistGlassVisualization(GlassVisualization.entries[it]) }) },
+            )
+        }
+        SettingsNote("100% 为纯色，25%–75% 逐级降低遮罩强度与背景模糊。")
+    }
+}
+
+@Composable
+private fun SettingsValueDropdown(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Box {
+    Box {
             Surface(
                 onClick = { expanded = true },
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -320,48 +225,33 @@ private fun SettingsChoiceDropdown(title: String, options: List<String>, selecte
                     }
                 }
             }
-        }
     }
 }
 
-/**
- * 存储页（settingsPage = "storage"）：原「存储」整段。
- * 计数 / 文件管理 / 清除下载是一组分段卡（首 / 中 / 末），说明在卡外；
- * 一键下载入口沿用原来的控件形态，清除下载的确认弹窗随页搬来。
- */
+
 @Composable
 fun SettingsStorageScreen(vm: FontsViewModel, padding: PaddingValues) {
     val catalog = vm.catalog
     var confirmClear by remember { mutableStateOf(false) }
-    val downloaded = catalog?.families?.flatMap { it.faces }?.count { vm.status(it.id) is FaceStatus.Ready } ?: 0
-    Column(
-        Modifier.fillMaxSize().contentEdgeFade().verticalScroll(vm.settingsStorageScrollState).imePadding().padding(padding.asPagePadding()),
-        verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = settingsSegmentShape(SettingsSegment.First),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("已下载字体", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text("$downloaded 个 · ${vm.cacheBytes.toSizeLabel()}", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            SettingsEntryRow("字体文件管理", SettingsSegment.Middle, enabled = downloaded > 0) { vm.settingsPage = "files" }
-            SettingsEntryRow("设备字体文件", SettingsSegment.Middle) { vm.settingsPage = "devicefonts" }
-            SettingsActionRow("清除预览缓存", SettingsSegment.Middle) { vm.clearPreviewCache() }
-            SettingsActionRow("清除下载", SettingsSegment.Last, enabled = downloaded > 0 || vm.cacheBytes > 0) { confirmClear = true }
+    val downloaded = catalog?.families?.sumOf { family -> family.faces.count { vm.status(it.id) is FaceStatus.Ready } } ?: 0
+    FontsSettingsBody(padding, vm.settingsStorageScrollState) {
+        CodesignSettingsGroup {
+            CodesignPreferenceRow("已下载字体", summary = "$downloaded 个 · ${vm.cacheBytes.toSizeLabel()}",
+                position = codesignRowPosition(0, 5), leadingIcon = settingsIcon("download"))
+            CodesignPreferenceRow("字体文件管理", position = codesignRowPosition(1, 5),
+                leadingIcon = settingsIcon("folder_open"), enabled = downloaded > 0,
+                onClick = { vm.settingsPage = "files" })
+            CodesignPreferenceRow("设备字体文件", position = codesignRowPosition(2, 5),
+                leadingIcon = settingsIcon("smartphone"), onClick = { vm.settingsPage = "devicefonts" })
+            CodesignPreferenceRow("清除预览缓存", position = codesignRowPosition(3, 5),
+                leadingIcon = settingsIcon("restart_alt"), onClick = { vm.clearPreviewCache() }, showArrow = false)
+            CodesignPreferenceRow("清除下载", position = codesignRowPosition(4, 5),
+                leadingIcon = settingsIcon("restart_alt"), enabled = downloaded > 0 || vm.cacheBytes > 0,
+                onClick = { confirmClear = true }, showArrow = false)
         }
         SettingsNote("正式下载保存在 Download/TokiFontsTest。默认预览可离线查看，自定义预览的字体只保存在应用缓存。")
         BulkDownloadEntry(vm)
-        vm.bulk?.let { bulk ->
-            BulkProgressCard(bulk, onCancel = vm::cancelBulkDownload)
-        }
+        vm.bulk?.let { bulk -> BulkProgressCard(bulk, onCancel = vm::cancelBulkDownload) }
     }
     if (confirmClear) {
         AlertDialog(
@@ -381,51 +271,6 @@ fun SettingsStorageScreen(vm: FontsViewModel, padding: PaddingValues) {
     }
 }
 
-/**
- * MD3E 官方 ButtonGroup 的单选封装：组内是 toggleableItem（选中态由组管理）。
- *（对照 TokiStudio `ui/components/Common.kt` 的 TokiToggleButtonGroup。）
- */
-@Composable
-private fun TokiToggleButtonGroup(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ButtonGroup(
-        overflowIndicator = { state ->
-            TokiLongPressLabel("更多选项") {
-                IconButton(
-                    onClick = { state.show() },
-                    modifier = Modifier.semantics { contentDescription = "更多选项" },
-                ) {
-                    Symbol("more_vert", size = 24.dp)
-                }
-            }
-        },
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            toggleableItem(
-                checked = i == selectedIndex,
-                label = label,
-                onCheckedChange = { checked -> if (checked) onSelect(i) },
-                weight = 1f,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
-        }
-    }
-}
 
 /**
  * 设备字体文件（设置 → 存储 → 设备字体文件）：列 Download 目录下 MediaStore 对本应用

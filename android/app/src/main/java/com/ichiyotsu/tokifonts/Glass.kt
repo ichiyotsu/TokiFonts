@@ -31,24 +31,19 @@ internal val LocalGlassVisualization = compositionLocalOf { GlassVisualization.d
 /** Background recording belongs to the scrolling content, not to the floating surfaces. */
 @OptIn(ExperimentalHazeApi::class)
 object TokiBlurCapability {
-    init { HazeFeatureFlags.isPlatformBackdropEnabled = true }
+    // API 31+ uses recorded content (HazeInput.Sources); window backdrop is not necessary.
+    init { HazeFeatureFlags.isPlatformBackdropEnabled = false }
     val canSampleInWindow: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 }
 
 object TokiGlassParams {
     const val noise = 0f
-    fun tints(dark: Boolean, strength: Float): List<HazeColorEffect> = if (dark) {
-        listOf(HazeColorEffect.tint(Color.White.copy(alpha = .30f * strength)))
-    } else {
-        listOf(
-            HazeColorEffect.tint(Color(0xFF2A2622).copy(alpha = .16f * strength)),
-            HazeColorEffect.tint(Color.White.copy(alpha = .46f * strength)),
-        )
-    }
     fun fallback(dark: Boolean, strength: Float): Color =
-        if (dark) Color(0xFF222227) else Color(0xFFF5F5F7)
+        if (dark) Color(0xFF19191D) else Color(0xFFF7F7F8)
 }
+@Composable
+private fun chromeVeil() = TokiGlassParams.fallback(LocalDarkTheme.current, 1f)
 
 internal fun tokiBlurStyle(dark: Boolean, preset: GlassVisualization = GlassVisualization.default): HazeBlurStyle =
     HazeBlurStyle {
@@ -56,7 +51,7 @@ internal fun tokiBlurStyle(dark: Boolean, preset: GlassVisualization = GlassVisu
         blurRadius(preset.blurRadiusDp.dp)
         noiseFactor(TokiGlassParams.noise)
         backgroundColor(Color.Transparent)
-        colorEffects(TokiGlassParams.tints(dark, preset.tintScale))
+        colorEffects(emptyList())
         fallbackColorEffect(HazeColorEffect.tint(TokiGlassParams.fallback(dark, preset.tintScale)))
     }
 
@@ -88,12 +83,12 @@ fun tokiChrome(state: HazeState, backdropBlur: Boolean): Modifier = tokiContentC
 
 @Composable
 fun tokiContentChrome(state: HazeState, backdropBlur: Boolean): Modifier {
-    val palette = MaterialTheme.colorScheme
+    val veil = chromeVeil()
     val preset = LocalGlassVisualization.current
     return if (backdropBlur && preset.samplesBlur && TokiBlurCapability.canSampleInWindow) {
-        Modifier.tokiContentGlass(state).background(palette.surfaceContainer.copy(alpha = preset.veilAlpha))
+        Modifier.tokiContentGlass(state).background(veil.copy(alpha = preset.veilAlpha))
     } else {
-        Modifier.background(palette.surfaceContainer)
+        Modifier.background(veil)
     }
 }
 
@@ -117,7 +112,7 @@ fun TokiScrollChipBackdrop(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalHazeState.current,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val veil = chromeVeil()
     val preset = LocalGlassVisualization.current
     val frosted = backdropBlur && preset.samplesBlur && TokiBlurCapability.canSampleInWindow && hazeState != null
     Box(
@@ -127,9 +122,9 @@ fun TokiScrollChipBackdrop(
             .then(
                 if (frosted && hazeState != null)
                     Modifier.tokiContentGlass(hazeState)
-                        .background(scheme.surfaceContainer.copy(alpha = preset.veilAlpha))
+                        .background(veil.copy(alpha = preset.veilAlpha))
                         .tokiDirectionalRim(shape)
-                else Modifier.background(scheme.surfaceContainer).tokiDirectionalRim(shape),
+                else Modifier.background(veil).tokiDirectionalRim(shape),
             ),
     )
 }
@@ -138,8 +133,8 @@ fun TokiScrollChipBackdrop(
 @Composable
 fun Modifier.tokiDirectionalRim(shape: Shape): Modifier {
     val dark = LocalDarkTheme.current
-    val top = Color.White.copy(alpha = if (dark) .24f else .7f)
-    val bottom = Color.Black.copy(alpha = if (dark) .20f else .08f)
+    val top = Color.White.copy(alpha = if (dark) .12f else .32f)
+    val bottom = Color.Black.copy(alpha = if (dark) .10f else .04f)
     return border(.5.dp, Brush.verticalGradient(listOf(top, Color.Transparent, bottom)), shape)
 }
 

@@ -2,7 +2,8 @@
 
 package com.ichiyotsu.tokifonts
 
-import androidx.compose.animation.animateContentSize
+import io.github.ichiyotsu.codesign.blur.CodesignDockItem
+import io.github.ichiyotsu.codesign.blur.CodesignIconDock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -118,8 +119,8 @@ fun TokiLongPressLabel(
     }
 }
 
-/** 底栏仍使用 TokiFonts 的玻璃、图标及独立动作钮；只移植 TokiMusic 的跟手 pill。 */
-val BottomBarHeight = 56.dp
+/** Codesign shared icon dock; app-owned independent action retains its existing behaviour. */
+val BottomBarHeight = 72.dp
 internal fun bottomDockSpacing(nav: Dp): Dp = maxOf(nav + 2.dp, 22.dp)
 
 @Composable
@@ -147,23 +148,27 @@ fun ExpressiveBottomBar(
         contentAlignment = Alignment.Center,
     ) {
         val shape = RoundedCornerShape(percent = 50)
-        val inset = 4.dp
-        // Three destinations, 56dp independent action, 8dp gap; honor split-screen width.
-        val available = (maxWidth - 64.dp - inset * 2).coerceAtLeast(0.dp)
-        val itemWidth = ((available * .84f) / entries.size).coerceAtLeast(48.dp).coerceAtMost((available / entries.size).coerceAtLeast(1.dp))
+        val inset = 8.dp
+        // Same 72dp outer / 56dp selected item as Codesign; compact in very narrow split-screen.
+        val available = (maxWidth - 64.dp - inset * 2).coerceAtLeast(1.dp)
+        val itemWidth = 64.dp.coerceAtMost((available / entries.size).coerceAtLeast(1.dp))
+        val dark = LocalDarkTheme.current
+        val ink = if (dark) Color(0xFFF3F3F5) else Color(0xFF19191D)
+        val items = remember(entries) { entries.map { CodesignDockItem(RoundedIconByName.getValue(it.icon), it.label) } }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            Box(
-                if (reduceMotion) Modifier
-                else Modifier.animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
-            ) {
-                Box(
-                    Modifier.matchParentSize().tokiSolidChromeShadow(shape, solid = solidStroke).clip(shape).then(barGlass).tokiDirectionalRim(shape),
-                )
-                SlidingNavItems(entries, selected, itemWidth, onSelect, reduceMotion, Modifier.padding(inset))
-            }
+            CodesignIconDock(
+                items = items,
+                selectedIndex = selected,
+                onSelect = onSelect,
+                glass = Modifier.tokiSolidChromeShadow(shape, solid = solidStroke)
+                    .clip(shape).then(barGlass).tokiDirectionalRim(shape),
+                ink = ink, dark = dark, reduceMotion = reduceMotion,
+                itemWidth = itemWidth, horizontalInset = inset,
+                modifier = Modifier.testTag("bottom-nav-capsule"),
+            )
             TokiSideActionButton(
                 icon = actionIcon,
                 contentDescription = actionDescription,
@@ -177,128 +182,6 @@ fun ExpressiveBottomBar(
 
 internal fun isBottomNavDragStart(horizontal: Float, vertical: Float, touchSlop: Float): Boolean =
     horizontal > touchSlop && horizontal >= vertical
-
-@Composable
-private fun SlidingNavItems(
-    entries: List<NavEntry>,
-    selected: Int,
-    itemWidth: Dp,
-    onSelect: (Int) -> Unit,
-    reduceMotion: Boolean,
-    modifier: Modifier,
-) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val haptic by rememberUpdatedState(LocalHapticFeedback.current)
-    val commit by rememberUpdatedState(onSelect)
-    val currentSelection by rememberUpdatedState(selected)
-    val settled = selected.coerceIn(0, entries.lastIndex)
-    // Normalized slot coordinates keep the capsule centered when the viewport changes.
-    val center = remember { Animatable(settled.toFloat()) }
-    val lift = remember { Animatable(0f) }
-    var dragging by remember { mutableStateOf(false) }
-    var dragSlot by remember { mutableStateOf<Float?>(null) }
-    var dragStartedAt by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(settled, dragging, reduceMotion) {
-        if (!dragging) {
-            dragSlot?.let { center.snapTo(it) }
-            dragSlot = null
-            if (reduceMotion) center.snapTo(settled.toFloat())
-            else center.animateTo(settled.toFloat(), spring(dampingRatio = .98f, stiffness = 438.65f))
-        }
-    }
-    // Lifting on DOWN flashes the old selection while the user taps a different tab.
-    // Only a horizontal drag that exceeds touch slop should lift the indicator.
-    LaunchedEffect(dragging, reduceMotion) {
-        if (reduceMotion) lift.snapTo(0f)
-        else {
-            if (!dragging && dragStartedAt != 0L) {
-                delay((220L - (android.os.SystemClock.uptimeMillis() - dragStartedAt)).coerceAtLeast(0L))
-            }
-            lift.animateTo(if (dragging) 1f else 0f, spring(dampingRatio = 1f, stiffness = 631.65f))
-        }
-    }
-
-    Box(modifier) {
-        Box(
-            Modifier.testTag("bottom-nav-capsule").pointerInput(entries.size, itemWidth, rtl) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val slotWidth = size.width.toFloat() / entries.size
-                    if (slotWidth <= 0f) return@awaitEachGesture
-                    var hovered = currentSelection
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (event.changes.any { it.id != down.id && it.pressed }) break
-                            if (change.isConsumed) break
-                            if (!change.pressed) {
-                                if (dragging) {
-                                    val slot = bottomNavSlot(change.position.x, slotWidth, entries.size, rtl)
-                                    val target = bottomNavIndex(slot, entries.size)
-                                    dragSlot = slot
-                                    change.consume()
-                                    if (target != currentSelection) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        commit(target)
-                                    }
-                                }
-                                break
-                            }
-                            val dx = abs(change.position.x - down.position.x)
-                            val dy = abs(change.position.y - down.position.y)
-                            if (!dragging && dy > viewConfiguration.touchSlop && dy > dx) break
-                            if (dragging || isBottomNavDragStart(dx, dy, viewConfiguration.touchSlop)) {
-                                if (!dragging) dragStartedAt = android.os.SystemClock.uptimeMillis()
-                                dragging = true
-                                change.consume()
-                                val slot = bottomNavSlot(change.position.x, slotWidth, entries.size, rtl)
-                                dragSlot = slot
-                                val target = bottomNavIndex(slot, entries.size)
-                                if (target != hovered) {
-                                    hovered = target
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        }
-                    } finally {
-                        dragging = false
-                    }
-                }
-            },
-        ) {
-            val slot = { dragSlot ?: center.value }
-            val liftAmount = { lift.value }
-            val pill = tokiPillColor()
-            val capsuleShape = RoundedCornerShape(percent = 50)
-            // Indicator is a sibling of the icons: no row clip can cut off the lifted pill.
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
-                val scale = 1f + .08f * liftAmount()
-                translationX = slot() * size.width * if (rtl) -1f else 1f
-                scaleX = scale
-                scaleY = scale
-                shadowElevation = 10.dp.toPx() * liftAmount()
-                shape = capsuleShape
-                clip = false
-            }.background(pill, capsuleShape))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                entries.forEachIndexed { index, entry ->
-                    ExpressiveNavItem(entry, index == selected, itemWidth, iconScale = {
-                        1f + .16f * liftAmount() * (1f - abs(slot() - index)).coerceIn(0f, 1f)
-                    }) { onSelect(index) }
-                }
-            }
-            Box(Modifier.align(Alignment.CenterStart).size(itemWidth, 48.dp).graphicsLayer {
-                val scale = 1f + .08f * liftAmount()
-                translationX = slot() * size.width * if (rtl) -1f else 1f
-                scaleX = scale
-                scaleY = scale
-                alpha = .10f * liftAmount()
-            }.background(Color.White, capsuleShape))
-        }
-    }
-}
 
 /**
  * 宽窗口导航：官方 NavigationRail（TokiStudio 同款结构），动作钮放 header。
@@ -338,66 +221,6 @@ fun TokiNavRail(
                 },
                 label = { Text(entry.label) },
             )
-        }
-    }
-}
-
-/**
- * 选中 pill 色（照搬 TokiMusic `ui/theme/TokiMusicColors.kt` 的
- * tokiPillColor）：深色 #54545F / 浅色 #D9D6E2，按 [LocalDarkTheme] 取。
- */
-@Composable
-private fun tokiPillColor(): Color = MaterialTheme.colorScheme.primaryContainer
-
-/**
- * 导航项：固定 64dp × 56dp 的纯图标盒子，盒子本身就是 pill
- *（对照 TokiMusic FloatingNavBar 的 NavItem）。选中态只看 pill
- * 背景，图标恒 filled、恒 onSurface，两态同款同色。
- */
-@Composable
-private fun ExpressiveNavItem(
-    entry: NavEntry,
-    selected: Boolean,
-    itemWidth: Dp,
-    iconScale: () -> Float,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    val scheme = MaterialTheme.colorScheme
-    TokiLongPressLabel(entry.label) {
-        Box(
-            Modifier
-                .size(width = itemWidth, height = 48.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = ripple(color = scheme.primary.copy(alpha = 0.28f)),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onClick()
-                    },
-                )
-                .pressScale(interaction)
-                .semantics {
-                    role = Role.Tab
-                    this.selected = selected
-                    contentDescription = entry.label
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.graphicsLayer {
-                    val scale = iconScale()
-                    scaleX = scale
-                    scaleY = scale
-                }) {
-                    Symbol(entry.icon, filled = true, size = 24.dp, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
-                }
-                Text(entry.label, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    color = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
-            }
         }
     }
 }

@@ -1,0 +1,5 @@
+# Codesign · TokiFonts Test.3
+
+Pinned to Codesign `e8e901153322550d4e9969df27317c9bb302ec56`: byte-identical Android Compose `CodesignIconDock.kt` and `CodesignSettings.kt` sources; the independent Apache-2.0 SoftGlass shape-only subtree is byte-identical to Codesign's renderer commonMain shape sources (upstream [SoftGlass 0.1.12](https://github.com/HaoZai000/SoftGlass/tree/0.1.12), copyright notice/license preserved at app/src/main/resources/META-INF/LICENSE-SoftGlass.txt). No upstream application navigation or unrelated private source is included. The existing Haze 2.0.1 source-sampling renderer is retained on this app's compatible Compose toolchain. Its capsule radius/veil and progressive mask are derived from the same Codesign contract, without a broad bottom overlay; unsupported rendering and the 100% preset are solid. The body is a single opaque color.
+
+Test-only Android API range: minSdk 31 / targetSdk 37. Keep existing stable release and signer. Lower APIs receive SDK-gated system effects while the app's native Compose navigation, catalog and updater stay available. Device/GPU acceptance is separate from build and Robolectric tests.

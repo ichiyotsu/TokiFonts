@@ -87,7 +87,7 @@ private val Pages = listOf(
  *   （独立按钮）用 Backdrop 采窗口里已经画好的像素，采不到再回退到这个
  *   内容根。不是 Modifier.blur。
  * - 页面切换走 AnimatedContent，规格读 motionScheme。
- * - 页面底色是 tokiPageBackground 的 surface 纵向台阶，不是纯平背景。
+ * - 页面底色为统一的纯色 surface；底部仅胶囊采样。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -137,6 +137,9 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= TokiSpacing.expandedWindow
+        val showDock = wide || (vm.openFamilyId == null &&
+            (vm.tab != 1 || vm.installPage == "fonts") &&
+            (vm.tab != 2 || vm.settingsPage == "main"))
         val density = LocalDensity.current
         // 只用 navigationBars（与底栏的 navigationBarsPadding 同一口径，照 TokiMusic）：
         // 旧写法把 systemGestures 底部也取 max，手势设备上会把内容底留白和底栏一起抬高，
@@ -149,7 +152,7 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
             // 顶部留白按顶栏实测高度算（实测值已含状态栏 inset）。
             top = topBarHeight,
             // 底部留白按底栏高度算：导航栏 + 胶囊 72.dp + 悬空 8.dp + 16.dp 间隙。
-            bottom = if (wide) 24.dp else bottomDockSpacing(nav) + BottomBarHeight + 16.dp,
+            bottom = if (wide) 24.dp else if (showDock) bottomDockSpacing(nav) + BottomBarHeight + 16.dp else nav + 16.dp,
         )
         val actionIcon = when (vm.tab) {
             0 -> "search"
@@ -172,7 +175,7 @@ private fun TokiAppWithChrome(vm: FontsViewModel, startTab: Int) {
         ) {
             TokiAppContent(
                 vm, padding, haze, glass, barGlass, frostedChrome, snackbar, nav, wide,
-                actionIcon, actionLabel,
+                actionIcon, actionLabel, showDock,
                 backProgress = backProgress,
                 onHeaderHeight = { topBarHeight = it },
             )
@@ -194,6 +197,7 @@ private fun TokiAppContent(
     wide: Boolean,
     actionIcon: String,
     actionLabel: String,
+    showDock: Boolean,
     backProgress: Float,
     onHeaderHeight: (Dp) -> Unit,
 ) {
@@ -279,6 +283,7 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "general" -> "通用"
         vm.tab == 2 && vm.settingsPage == "storage" -> "存储"
         vm.tab == 2 && vm.settingsPage == "about" -> ""
+        vm.tab == 2 && vm.settingsPage == "testing" && vm.testingUnlocked -> "测试"
         else -> "设置"
     }
     val headerBack: (() -> Unit)? = when {
@@ -304,6 +309,7 @@ private fun TokiAppContent(
         vm.tab == 2 && vm.settingsPage == "general" -> "settings-general"
         vm.tab == 2 && vm.settingsPage == "storage" -> "settings-storage"
         vm.tab == 2 && vm.settingsPage == "about" -> "settings-about"
+        vm.tab == 2 && vm.settingsPage == "testing" && vm.testingUnlocked -> "settings-testing"
         else -> "settings"
     }
     // Keep exactly one refresh loop outside animated transitions. It is cancelled when
@@ -342,7 +348,7 @@ private fun TokiAppContent(
                     scaleY = 1f - 0.05f * p
                     alpha = 1f - 0.25f * p
                 }
-                .hazeSource(haze)
+                .then(if (frostedChrome) Modifier.hazeSource(haze) else Modifier)
                 .background(tokiPageBackground()),
             label = "page",
         ) { key ->
@@ -382,13 +388,12 @@ private fun TokiAppContent(
                 key == "settings-general" -> SettingsGeneralScreen(vm, padding)
                 key == "settings-storage" -> SettingsStorageScreen(vm, padding)
                 key == "settings-about" -> SettingsAboutScreen(vm, padding)
+                key == "settings-testing" -> SettingsTestingScreen(vm, padding)
                 else -> SettingsScreen(vm, padding)
             }
         }
         TokiProgressiveChrome(haze, vm.backdropBlur, top = true,
             modifier = Modifier.align(Alignment.TopCenter).padding(start = if (wide) 96.dp else 0.dp).fillMaxWidth().height(maxOf(padding.calculateTopPadding(), if (onLibraryList && !vm.librarySearchOpen) vm.libraryToolbarHeight else 0.dp) + 16.dp))
-        if (!wide) TokiProgressiveChrome(haze, vm.backdropBlur, top = false,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomDockSpacing(nav) + BottomBarHeight + 16.dp))
         val fontDetail = vm.tab == 0 && vm.openFamilyId != null
         val toolModels = vm.tab == 1 && vm.installPage.startsWith("models:")
         val toolReleases = vm.tab == 1 && vm.installPage.startsWith("releases:")
@@ -438,10 +443,10 @@ private fun TokiAppContent(
         }
         if (wide) {
             TokiNavRail(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, !frostedChrome, Modifier.align(Alignment.CenterStart))
-        } else {
+        } else if (showDock) {
             ExpressiveBottomBar(Pages, vm.tab, select, actionIcon, actionLabel, act, glass, barGlass, !frostedChrome, Modifier.align(Alignment.BottomCenter), reduceMotion = reduced, systemBottom = nav)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else bottomDockSpacing(nav) + BottomBarHeight + 16.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()))
         // 更新提醒（TokiMusic 机制）：检查在 ViewModel，弹窗与下载状态归 UpdatePrompt。
         vm.updateOffer?.let { release ->
             UpdatePrompt(release, BuildConfig.VERSION_NAME, onDismiss = vm::dismissUpdate)

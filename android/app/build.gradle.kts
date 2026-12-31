@@ -10,11 +10,11 @@ android {
     buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "com.ichiyotsu.tokifonts.test"
-        // TokiUI android.md：目标 Android 16 及以上（minSdk 36）。
-        minSdk = 36
+        // Android 12–17: min API 31, target API 37.
+        minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "Test.2"
+        versionCode = 3
+        versionName = "Test.3"
     }
     buildTypes {
         release {
@@ -49,6 +49,13 @@ android {
                 val record = providers.gradleProperty("roborazziRecord").orNull
                 if (record != null) it.systemProperty("roborazzi.record", record)
             }
+        }
+    }
+    // Release candidate explicitly checks Android API availability without making unrelated stylistic lint warnings fatal.
+    lint {
+        if (project.providers.gradleProperty("compatibilityLint").orNull == "true") {
+            checkOnly.add("NewApi")
+            abortOnError = true
         }
     }
     packaging {

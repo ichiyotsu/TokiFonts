@@ -1,5 +1,6 @@
 package com.ichiyotsu.tokifonts
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,16 +71,19 @@ fun OverlayTitleHeader(
     val density = LocalDensity.current
     val content = MaterialTheme.colorScheme.onSurface
     val titleShape = RoundedCornerShape(percent = 50)
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .onSizeChanged { onHeightMeasured(with(density) { it.height.toDp() }) }
             .statusBarsPadding()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
-    ) {
+      ) {
         // 左组贴左：菜单/返回 chip 与标题胶囊固定 12dp 间距，标题在组内截断
         // （对照 TokiMusic OverlayTitleHeader 的双组结构）。
         Row(
@@ -122,17 +126,10 @@ fun OverlayTitleHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(Modifier.weight(1f, fill = false)) {
-                        val twoLines = !secondaryTitle.isNullOrBlank()
-                        Text(title, fontSize = if (twoLines) 19.sp else 22.sp,
-                            lineHeight = if (twoLines) 22.sp else 26.sp,
-                            fontWeight = FontWeight.SemiBold, color = content,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (twoLines) Text(secondaryTitle.orEmpty(),
-                            fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text(title, fontSize = 22.sp, lineHeight = 26.sp,
+                        fontWeight = FontWeight.SemiBold, color = content,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     titleBadge?.invoke()
                 }
             }
@@ -144,6 +141,26 @@ fun OverlayTitleHeader(
                 trailing()
             }
         }
+      }
+      if (!secondaryTitle.isNullOrBlank()) {
+          val subtitleShape = RoundedCornerShape(percent = 50)
+          Box(
+              Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(subtitleShape),
+              contentAlignment = Alignment.CenterStart,
+          ) {
+              TokiScrollChipBackdrop(
+                  shape = subtitleShape, backdropBlur = backdropBlur,
+                  hazeState = hazeState, modifier = Modifier.matchParentSize(),
+              )
+              Text(
+                  secondaryTitle,
+                  modifier = Modifier.padding(horizontal = 16.dp).then(if (LocalReduceMotion.current) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)),
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontWeight = FontWeight.Medium,
+                  color = content, maxLines = 1, overflow = TextOverflow.Clip,
+              )
+          }
+      }
     }
 }
 

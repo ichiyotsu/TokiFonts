@@ -14,7 +14,7 @@ class GaussianDockTest {
     }
 
     @Test fun compactDockAndSafeBottom() {
-        assertEquals(56.dp, BottomBarHeight)
+        assertEquals(72.dp, BottomBarHeight)
         assertEquals(22.dp, bottomDockSpacing(0.dp))
         assertEquals(22.dp, bottomDockSpacing(16.dp))
         assertEquals(26.dp, bottomDockSpacing(24.dp))
