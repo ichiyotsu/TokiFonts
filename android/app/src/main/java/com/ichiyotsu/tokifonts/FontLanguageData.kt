@@ -20,9 +20,6 @@ package com.ichiyotsu.tokifonts
  * - douyin-sans：抖音与方正的品牌黑体（简体中文品牌字体，含基本拉丁）。
  * - porsche-next：保时捷西文品牌字体（目录说明）。
  * - shanghai-modeng：汉唐文化城市主题字体（简体中文展示字；拉丁覆盖未核实，只收汉字）。
- * - cotton-pinyin：社区手写体，目录说明「带拼音」→ 书写系统收汉字与拉丁（拼音），
- *   语言未核实（null），分类按目录说明的「手写体」收手写。
- * - kangxi：康熙字典体，繁体字典字形；分类按目录说明的「手写字典体」收手写。
  * - genwanmin：源雲明體，目录说明明确为繁体明体 → 繁体 + 衬线（明体）。
  * - cubic-11：立方 11 号，台湾社区像素字体（繁体中文 + 拉丁）；分类无权威口径（null）。
  * - breeze-sans / canva-sans：两个仓库都只有名单、没有任何字体文件，覆盖无从核实，
@@ -59,8 +56,6 @@ val FamilyLanguageData: Map<String, FamilyLanguageInfo> = mapOf(
     "douyin-sans" to FamilyLanguageInfo(listOf("汉字", "拉丁字母"), listOf("中文（简体）"), "无衬线"),
     "porsche-next" to FamilyLanguageInfo(listOf("拉丁字母"), listOf("English"), "无衬线"),
     "shanghai-modeng" to FamilyLanguageInfo(listOf("汉字"), listOf("中文（简体）"), "展示"),
-    "cotton-pinyin" to FamilyLanguageInfo(listOf("汉字", "拉丁字母"), null, "手写"),
-    "kangxi" to FamilyLanguageInfo(listOf("汉字"), listOf("中文（繁體）"), "手写"),
     "genwanmin" to FamilyLanguageInfo(listOf("汉字"), listOf("中文（繁體）"), "衬线"),
     "cubic-11" to FamilyLanguageInfo(listOf("汉字", "拉丁字母"), listOf("中文（繁體）", "English"), null),
 )

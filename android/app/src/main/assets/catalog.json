@@ -1,7 +1,7 @@
 {
   "app": "tokifonts",
   "version": "0.1.1",
-  "mergeNote": "分类以 Tokifonts 的三层目录为准：CO 公司字库、BRD 品牌主题、CITY 城市主题。TokiFontsResource 的 Samsung、Apple、Google 分支并入公司字库；Corporate 里的微软雅黑和 Adobe 仿宋也并入公司字库，其余品牌并入品牌主题；Cities 并入城市主题。社区分支单独成类，并保留该仓库目录里的手写体和其他字体。两边都有、且文件大小一致的字体只保留一份，下载优先走 Tokifonts，失败再试 Resource 上的同一文件。Resource 标成计划更新、但没有任何文件的 Breeze Sans 和 Canva Sans 仍会列出，不能下载。Resource 说明里的「黑圆方宋体」没有单独目录，源雲明體按原仓库放在其他字体。开源字体按 OFL 核验清单加入，原版 TTF 仅在需要时下载。",
+  "mergeNote": "分类以 Tokifonts 的三层目录为准：CO 公司字库、BRD 品牌主题、CITY 城市主题。TokiFontsResource 的 Samsung、Apple、Google 分支并入公司字库；Corporate 里的微软雅黑和 Adobe 仿宋也并入公司字库，其余品牌并入品牌主题；Cities 并入城市主题。社区分支单独成类，并保留该仓库目录里的其他字体。两边都有、且文件大小一致的字体只保留一份，下载优先走 Tokifonts，失败再试 Resource 上的同一文件。Resource 标成计划更新、但没有任何文件的 Breeze Sans 和 Canva Sans 仍会列出，不能下载。Resource 说明里的「黑圆方宋体」没有单独目录，源雲明體按原仓库放在其他字体。开源字体按 OFL 核验清单加入，原版 TTF 仅在需要时下载。",
   "groups": [
     {
       "id": "ofl",
@@ -31,7 +31,7 @@
       "id": "community",
       "name": "社区贡献",
       "code": "COMMUNITY",
-      "blurb": "包括 TokiFonts 作者原创字体，以及 TokiFontsResource 的社区手写体和其他字体。"
+      "blurb": "包括 TokiFonts 作者原创字体，以及 TokiFontsResource 的社区其他字体。"
     }
   ],
   "sections": [
@@ -138,11 +138,6 @@
     {
       "id": "toki-originals",
       "name": "TokiFonts 原创",
-      "group": "community"
-    },
-    {
-      "id": "handwriting",
-      "name": "手写体",
       "group": "community"
     },
     {
@@ -3266,86 +3261,6 @@
           "optical": null,
           "opticalLabel": null,
           "variable": false
-        }
-      ]
-    },
-    {
-      "id": "cotton-pinyin",
-      "name": "棉花糖拼音体",
-      "nameEn": "Mianhuatang Pinyin",
-      "group": "community",
-      "section": "handwriting",
-      "summary": "社区投入的手写体，带拼音。TokiFontsResource 注明由 Gnasche. 提供。只在社区分支，Tokifonts 里没有。",
-      "license": "由 Gnasche. 提供。许可以字体文件自带说明为准。",
-      "credit": "Gnasche.",
-      "tags": [
-        "手写",
-        "社区"
-      ],
-      "sources": [
-        "TokiFontsResource"
-      ],
-      "faces": [
-        {
-          "italic": false,
-          "optical": null,
-          "opticalLabel": null,
-          "variable": false,
-          "innerName": "",
-          "mirrorRepo": "",
-          "mirrorRef": "",
-          "mirrorPath": "",
-          "repo": "ichiyotsu/TokiFontsResource",
-          "ref": "Community-contributed",
-          "id": "cc-cotton",
-          "fileName": "mianhuatangpinyin.ttf",
-          "exportName": "mianhuatangpinyin.ttf",
-          "format": "ttf",
-          "bytes": 3972948,
-          "path": "手写体/mianhuatangpinyin.ttf",
-          "weight": 400,
-          "weightName": "Regular",
-          "weightLabel": "常规"
-        }
-      ]
-    },
-    {
-      "id": "kangxi",
-      "name": "康熙字典体",
-      "nameEn": "Kangxi Dictionary",
-      "group": "community",
-      "section": "handwriting",
-      "summary": "社区投入的手写字典体。仓库里是 7z 压缩包，里面是 康熙字典体.ttf。应用下载后会自动解压。TokiFontsResource 注明由 Gnasche. 提供。",
-      "license": "由 Gnasche. 提供。许可以字体文件自带说明为准。",
-      "credit": "Gnasche.",
-      "tags": [
-        "手写",
-        "社区"
-      ],
-      "sources": [
-        "TokiFontsResource"
-      ],
-      "faces": [
-        {
-          "italic": false,
-          "optical": null,
-          "opticalLabel": null,
-          "variable": false,
-          "innerName": "康熙字典体.ttf",
-          "mirrorRepo": "",
-          "mirrorRef": "",
-          "mirrorPath": "",
-          "repo": "ichiyotsu/TokiFontsResource",
-          "ref": "Community-contributed",
-          "id": "cc-kangxi",
-          "fileName": "康熙字典体.7z",
-          "exportName": "康熙字典体.ttf",
-          "format": "7z",
-          "bytes": 25252507,
-          "path": "手写体/康熙字典体.7z",
-          "weight": 400,
-          "weightName": "Regular",
-          "weightLabel": "常规"
         }
       ]
     },
