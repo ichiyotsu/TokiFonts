@@ -29,10 +29,11 @@ class FontLanguageDataTest {
         assertTrue(familyMatchesLanguageFilters(sc, "汉字", "中文（简体）", "无衬线"))
         assertFalse(familyMatchesLanguageFilters(sc, "谚文", null, null))
         assertFalse(familyMatchesLanguageFilters(sc, null, "中文（繁體）", null))
-        // cotton-pinyin 语言未知：书写系统筛选可命中，语言筛选启用时被排除。
-        val cotton = FamilyLanguageData["cotton-pinyin"]
-        assertTrue(familyMatchesLanguageFilters(cotton, "汉字", null, "手写"))
-        assertFalse(familyMatchesLanguageFilters(cotton, null, "中文（简体）", null))
+        val unknownLanguage = FamilyLanguageInfo(listOf("汉字", "拉丁字母"), null, "手写")
+        assertTrue(familyMatchesLanguageFilters(unknownLanguage, "汉字", null, "手写"))
+        assertFalse(familyMatchesLanguageFilters(unknownLanguage, null, "中文（简体）", null))
+        assertNull(FamilyLanguageData["cotton-pinyin"])
+        assertNull(FamilyLanguageData["kangxi"])
     }
 
     @Test

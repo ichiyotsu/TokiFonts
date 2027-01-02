@@ -1,0 +1,40 @@
+name: TokiFonts Todesign candidate (no publication)
+on:
+  push:
+    branches: ['work/jan2-fonts-todesign']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0'
+      - name: Full unit and Compose regressions
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest --no-daemon
+      - name: API compatibility lint and debug build
+        working-directory: android
+        run: bash gradlew :app:lintDebug :app:assembleDebug -PcompatibilityLint=true --no-daemon
+      - name: Verify test identity
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk >/tmp/fonts-badging
+          grep -F "package: name='com.ichiyotsu.tokifonts.test' versionCode='3' versionName='Test.3'" /tmp/fonts-badging
+          grep -Fx "application-label:'TokiFontsTest'" /tmp/fonts-badging
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jan2-fonts-candidate-checks
+          path: |
+            android/app/build/test-results/testDebugUnitTest/
+            android/app/build/shots/
+            android/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore

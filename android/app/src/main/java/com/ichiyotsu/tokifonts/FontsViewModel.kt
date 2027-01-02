@@ -230,14 +230,19 @@ class FontsViewModel(app: Application, private val savedState: SavedStateHandle 
         if (compatibilityRefreshJob?.isActive == true) return
         val app = getApplication<Application>()
         compatibilityRefreshJob = viewModelScope.launch {
-            val loaded = compatibilityCatalogue
-            compatibilityCatalogue = loaded.copy(refreshing = true)
-            val local = if (loaded.snapshot == null) {
-                withContext(Dispatchers.IO) { CompatibilityCatalogue.load(app) }
-            } else loaded
-            compatibilityCatalogue = local.copy(refreshing = true)
-            compatibilityCatalogue = withContext(Dispatchers.IO) {
-                CompatibilityCatalogue.refresh(app, local)
+            try {
+                val loaded = compatibilityCatalogue
+                compatibilityCatalogue = loaded.copy(refreshing = true)
+                val local = if (loaded.snapshot == null) {
+                    withContext(Dispatchers.IO) { CompatibilityCatalogue.load(app) }
+                } else loaded
+                compatibilityCatalogue = local.copy(refreshing = true)
+                compatibilityCatalogue = withContext(Dispatchers.IO) {
+                    CompatibilityCatalogue.refresh(app, local)
+                }
+            } finally {
+                // Release the refresh gate even when the coroutine is cancelled.
+                compatibilityCatalogue = compatibilityCatalogue.copy(refreshing = false)
             }
         }
     }

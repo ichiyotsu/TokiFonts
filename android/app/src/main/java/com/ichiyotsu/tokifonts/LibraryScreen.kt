@@ -38,8 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -537,8 +535,7 @@ private fun FamilyGridCell(vm: FontsViewModel, family: FontFamily) {
 /**
  * 可搜索下拉（筛选面板的书写系统/语言用）：输入框可打字过滤选项，点尾部箭头
  * 展开菜单；选项来自 FamilyLanguageData 里实际出现过的值，另有「全部」清空。
- * （用普通 DropdownMenu 锚在输入框下，不用 ExposedDropdownMenuBox——本工程的
- * M3 1.5.0-rc01 里它的作用域 API 与稳定版不一致。）
+ * 共用 Codesign 锚定菜单；保持输入框的 IME 与筛选状态。
  */
 @Composable
 private fun SearchableFilterDropdown(
@@ -564,14 +561,14 @@ private fun SearchableFilterDropdown(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("全部") },
+        TokiDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, focusable = false) {
+            TokiSelectableMenuItem(
+                label = "全部", selected = selected == null,
                 onClick = { onSelect(null); text = ""; expanded = false },
             )
             options.filter { text.isBlank() || it == selected || it.contains(text, ignoreCase = true) }.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
+                TokiSelectableMenuItem(
+                    label = option, selected = option == selected,
                     onClick = { onSelect(option); text = option; expanded = false },
                 )
             }
@@ -623,7 +620,7 @@ fun LibraryFiltersPanel(vm: FontsViewModel, sections: List<FontSection>, onDismi
             Box {
                 Surface(
                     onClick = { sizeMenuOpen = true },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(percent = 50),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Row(
@@ -634,10 +631,10 @@ fun LibraryFiltersPanel(vm: FontsViewModel, sections: List<FontSection>, onDismi
                         Symbol("arrow_drop_down", size = 18.dp)
                     }
                 }
-                DropdownMenu(expanded = sizeMenuOpen, onDismissRequest = { sizeMenuOpen = false }) {
+                TokiDropdownMenu(expanded = sizeMenuOpen, onDismissRequest = { sizeMenuOpen = false }) {
                     listOf(18, 24, 30, 40, 48, 56).forEach { size ->
-                        DropdownMenuItem(
-                            text = { Text("${size}px") },
+                        TokiSelectableMenuItem(
+                            label = "${size}px", selected = vm.libraryPreviewSizeSp == size,
                             onClick = { vm.libraryPreviewSizeSp = size; sizeMenuOpen = false },
                         )
                     }

@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.ichiyotsu.codesign.blur.CodesignPullToRefresh
+import io.github.ichiyotsu.codesign.blur.CodesignRefreshLabels
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -1526,67 +1528,77 @@ fun InstallToolModels(vm: FontsViewModel, id: String, padding: PaddingValues) {
     val catalogueRows = catalogue.rowsForTool(id)
     val tool = InstallerTools.firstOrNull { it.id == id }
     val entries = ToolModelSupport[id].orEmpty()
-    LazyColumn(
-        Modifier.fillMaxSize().contentEdgeFade(),
-        state = vm.toolModelsListState,
-        contentPadding = padding.asPagePadding(),
-        verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
+    CodesignPullToRefresh(
+        isRefreshing = catalogue.refreshing,
+        onRefresh = vm::refreshCompatibilityCatalogue,
+        labels = CodesignRefreshLabels("下拉刷新", "松开刷新", "正在校验", "刷新结束"),
+        bodyContentTop = padding.asPagePadding().calculateTopPadding(),
+        chromeBottom = padding.calculateTopPadding(),
+        modifier = Modifier.fillMaxSize(),
+        reduceMotion = vm.reduceMotion,
     ) {
-        if (tool != null) {
-            item { CatalogueVersionCard(vm) }
-        }
-        if (tool != null && !catalogue.useLegacyFallback) {
-            // The validated repository (including the APK's bundled copy) is the single list.
-            items(catalogueRows) { row -> CatalogueRowCard(row) }
-            if (catalogueRows.isEmpty()) item { Text("没有机型数据") }
-        } else if (tool == null || entries.isEmpty()) {
-            item {
-                Text("没有机型数据")
+        LazyColumn(
+            Modifier.fillMaxSize().contentEdgeFade(),
+            state = vm.toolModelsListState,
+            contentPadding = padding.asPagePadding(),
+            verticalArrangement = Arrangement.spacedBy(TokiSpacing.lg),
+        ) {
+            if (tool != null) {
+                item { CatalogueVersionCard(vm) }
             }
-        } else {
-            item {
-                Text(
-                    "支持的机型与固件（数据来自项目设备列表）。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (entries.any(::entryHasCommunity)) {
+            if (tool != null && !catalogue.useLegacyFallback) {
+                // The validated repository (including the APK's bundled copy) is the single list.
+                items(catalogueRows) { row -> CatalogueRowCard(row) }
+                if (catalogueRows.isEmpty()) item { Text("没有机型数据") }
+            } else if (tool == null || entries.isEmpty()) {
+                item {
+                    Text("没有机型数据")
+                }
+            } else {
                 item {
                     Text(
-                        "-CE* 为社区版：由社区实测支持，非官方清单。",
+                        "支持的机型与固件（数据来自项目设备列表）。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            items(entries) { entry ->
-                Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
-                        // 统一格式（用户定稿）：第一行只有营销名；第二行 = 地区标签盒 +
-                        // 型号代码（代码位永远是代码，定不到唯一代码的系列条目只出标签）；
-                        // 固件按 One UI 版本分组、一版本一行（「OneUI 9 EZJ1-CE* …」，
-                        // 版本与 OneUI 之间留空格）；事实性限定语（换不出版本的组，如
-                        // 「GhostLock 精确匹配」）原样保留成行排在固件行之下。本页是
-                        // 完整清单，不做搜索块的 6 个截断。
-                        val display = supportEntryDisplay(entry)
-                        Text(display.name, style = MaterialTheme.typography.titleMedium)
-                        if (display.regions.isNotEmpty() || display.code != null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
-                            ) {
-                                display.regions.forEach { RegionTagChip(it) }
-                                if (display.code != null) {
-                                    Text(display.code, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (entries.any(::entryHasCommunity)) {
+                    item {
+                        Text(
+                            "-CE* 为社区版：由社区实测支持，非官方清单。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(entries) { entry ->
+                    Surface(shape = TokiCardShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(TokiSpacing.xl), verticalArrangement = Arrangement.spacedBy(TokiSpacing.sm)) {
+                            // 统一格式（用户定稿）：第一行只有营销名；第二行 = 地区标签盒 +
+                            // 型号代码（代码位永远是代码，定不到唯一代码的系列条目只出标签）；
+                            // 固件按 One UI 版本分组、一版本一行（「OneUI 9 EZJ1-CE* …」，
+                            // 版本与 OneUI 之间留空格）；事实性限定语（换不出版本的组，如
+                            // 「GhostLock 精确匹配」）原样保留成行排在固件行之下。本页是
+                            // 完整清单，不做搜索块的 6 个截断。
+                            val display = supportEntryDisplay(entry)
+                            Text(display.name, style = MaterialTheme.typography.titleMedium)
+                            if (display.regions.isNotEmpty() || display.code != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(TokiSpacing.sm),
+                                ) {
+                                    display.regions.forEach { RegionTagChip(it) }
+                                    if (display.code != null) {
+                                        Text(display.code, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
-                        }
-                        modelFirmwareLines(entry).forEach { line ->
-                            Text(line.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        modelQualifierLines(entry).forEach { qualifier ->
-                            Text(qualifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            modelFirmwareLines(entry).forEach { line ->
+                                Text(line.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            modelQualifierLines(entry).forEach { qualifier ->
+                                Text(qualifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

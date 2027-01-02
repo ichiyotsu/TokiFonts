@@ -60,7 +60,7 @@ NY = re.compile(
 MERGE_NOTE = (
     "分类以 Tokifonts 的三层目录为准：CO 公司字库、BRD 品牌主题、CITY 城市主题。"
     "TokiFontsResource 的 Samsung、Apple、Google 分支并入公司字库；Corporate 里的微软雅黑和 Adobe 仿宋也并入公司字库，"
-    "其余品牌并入品牌主题；Cities 并入城市主题。社区分支单独成类，并保留该仓库目录里的手写体和其他字体。"
+    "其余品牌并入品牌主题；Cities 并入城市主题。社区分支单独成类，并保留该仓库目录里的其他字体。"
     "两边都有、且文件大小一致的字体只保留一份，下载优先走 Tokifonts，失败再试 Resource 上的同一文件。"
     "Resource 标成计划更新、但没有任何文件的 Breeze Sans 和 Canva Sans 仍会列出，不能下载。"
     "Resource 说明里的「黑圆方宋体」没有单独目录，源雲明體按原仓库放在其他字体。"
@@ -461,7 +461,7 @@ def community_faces() -> list[dict]:
         return manual_face(
             id=face_id,
             fileName=Path(path).name,
-            exportName=style.pop("exportName", Path(path).name if not path.endswith(".7z") else "康熙字典体.ttf"),
+            exportName=style.pop("exportName", Path(path).name),
             format=Path(path).suffix.lower().lstrip("."),
             bytes=style.pop("bytes"),
             path=path,
@@ -493,56 +493,8 @@ def community_faces() -> list[dict]:
                 weightLabel=label,
             )
         )
-    cotton_path = "手写体/mianhuatangpinyin.ttf"
-    kangxi_path = "手写体/康熙字典体.7z"
     cubic_path = "其他字体/Cubic_11.ttf"
     return [
-        {
-            "id": "cotton-pinyin",
-            "name": "棉花糖拼音体",
-            "nameEn": "Mianhuatang Pinyin",
-            "group": "community",
-            "section": "handwriting",
-            "summary": "社区投入的手写体，带拼音。TokiFontsResource 注明由 Gnasche. 提供。只在社区分支，Tokifonts 里没有。",
-            "license": "由 Gnasche. 提供。许可以字体文件自带说明为准。",
-            "credit": "Gnasche.",
-            "tags": ["手写", "社区"],
-            "sources": ["TokiFontsResource"],
-            "faces": [
-                one(
-                    "cc-cotton",
-                    cotton_path,
-                    bytes=sizes[cotton_path],
-                    weight=400,
-                    weightName="Regular",
-                    weightLabel="常规",
-                )
-            ],
-        },
-        {
-            "id": "kangxi",
-            "name": "康熙字典体",
-            "nameEn": "Kangxi Dictionary",
-            "group": "community",
-            "section": "handwriting",
-            "summary": "社区投入的手写字典体。仓库里是 7z 压缩包，里面是 康熙字典体.ttf。应用下载后会自动解压。TokiFontsResource 注明由 Gnasche. 提供。",
-            "license": "由 Gnasche. 提供。许可以字体文件自带说明为准。",
-            "credit": "Gnasche.",
-            "tags": ["手写", "社区"],
-            "sources": ["TokiFontsResource"],
-            "faces": [
-                one(
-                    "cc-kangxi",
-                    kangxi_path,
-                    bytes=sizes[kangxi_path],
-                    exportName="康熙字典体.ttf",
-                    innerName="康熙字典体.ttf",
-                    weight=400,
-                    weightName="Regular",
-                    weightLabel="常规",
-                )
-            ],
-        },
         {
             "id": "genwanmin",
             "name": "源雲明體",
@@ -687,7 +639,7 @@ def main() -> None:
             {"id": "co", "name": "公司字库", "code": "CO", "blurb": "公司与系统字体。Tokifonts 的 CO，加上 Resource 的 Samsung、Apple、Google，以及 Corporate 里的微软和 Adobe。"},
             {"id": "brd", "name": "品牌主题", "code": "BRD", "blurb": "品牌字体。Tokifonts 的 BRD，加上 Resource Corporate 里的小米、OPPO、华为、抖音、保时捷和 Canva。"},
             {"id": "city", "name": "城市主题", "code": "CITY", "blurb": "城市字体。Tokifonts 的 CITY 与 Resource 的 Cities。"},
-            {"id": "community", "name": "社区贡献", "code": "COMMUNITY", "blurb": "包括 TokiFonts 作者原创字体，以及 TokiFontsResource 的社区手写体和其他字体。"},
+            {"id": "community", "name": "社区贡献", "code": "COMMUNITY", "blurb": "包括 TokiFonts 作者原创字体，以及 TokiFontsResource 的社区其他字体。"},
         ],
         "sections": [
             *({"id": f"ofl-{key.lower()}", "name": value[0], "group": "ofl"} for key, value in OFL_SECTIONS.items()),
@@ -704,7 +656,6 @@ def main() -> None:
             {"id": "canva", "name": "Canva", "group": "brd"},
             {"id": "shanghai", "name": "上海", "group": "city"},
             {"id": "toki-originals", "name": "TokiFonts 原创", "group": "community"},
-            {"id": "handwriting", "name": "手写体", "group": "community"},
             {"id": "other", "name": "其他字体", "group": "community"},
         ],
         "families": families,

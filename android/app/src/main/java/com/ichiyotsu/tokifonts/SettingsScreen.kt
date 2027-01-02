@@ -57,6 +57,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.ichiyotsu.codesign.blur.CodesignChoiceDropdown
 import io.github.ichiyotsu.codesign.blur.CodesignSettingsBody
 import io.github.ichiyotsu.codesign.blur.CodesignSettingsGroup
 import io.github.ichiyotsu.codesign.blur.CodesignPreferenceRow
@@ -217,14 +218,10 @@ private fun SettingsValueDropdown(options: List<String>, selected: Int, onSelect
                     Symbol("expand_more", size = 20.dp)
                 }
             }
-            TokiDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEachIndexed { index, name ->
-                    TokiSelectableMenuItem(selected = selected == index, label = name) {
-                        expanded = false
-                        onSelect(index)
-                    }
-                }
-            }
+            CodesignChoiceDropdown(
+                options = options, selectedIndex = selected, expanded = expanded,
+                onDismissRequest = { expanded = false }, onSelect = onSelect,
+            )
     }
 }
 
